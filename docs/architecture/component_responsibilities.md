@@ -1,0 +1,42 @@
+# Component responsibilities and interfaces
+
+Status: module boundaries for Candidate A under [accepted ADR-001](adr/ADR-001-spark-hybrid-baseline.md). The [Phase 2 overview](../modules/phase2.md) records implemented module relationships and evidence; the [roadmap](../planning/development_roadmap.md) retains the original sequence. These are responsibilities, not necessarily separate deployed services; the canonical commit owner is a role within the Spark/control modules.
+
+| Module | Owns | Inputs → outputs | Independent validation |
+| --- | --- | --- | --- |
+| M01: source discovery/download | Interval selection, manifest snapshots, retries, checksum validation and source gaps | GDELT manifests/URLs → immutable Bronze + ingestion ledger | Fixed-file rerun, HTTP failures, corrupt ZIP/checksum, delayed file and changed content |
+| M02: contracts/normalization | Positional parsers, type/quality rules, canonical identities and country/label mappings | Raw row bytes + provenance → typed facts or quarantine | Codebook fixtures, trailing empty fields, leading zeros, invalid encoding, nulls and conflicting IDs |
+| M03: broker publication/replay | Kafka row envelopes, stable routing, acknowledgements, rate control and replay isolation | Verified Bronze → dataset topics + offset barriers | Partial publish/restart, duplicates, backpressure and rate measurement |
+| M04a → M04b → M04c: storage foundation and canonical history | Compatibility/catalog fixture → durable Bronze/publication handoff → Silver deduplication, staging, canonical owner, receipts and rebuild; [detailed plan](../../storage/docs/implementation-plan.md) | Phase 1 archives → registered remote Bronze/manifests → staged facts → canonical Silver | Compatibility/resources, acquisition/publication recovery, duplicate/conflict/retraction, unknown commits, denied worker writes and metadata restore |
+| M05: analytical definitions/baselines | Country/category/attention/geography, rolling windows, denominators and burst formulas; sole analytical computation authority | Pinned Silver + historical cutoff → complete Gold/reference/baselines | Hand-calculated fixtures, zero/missing distinction, boundary times, distinct-document counts and leakage checks |
+| M06: incremental analytics/recovery | Shared commit-owner control loop, window claims/epochs/input revisions, dirty queue and retry plans; accepts coherent Gold independently of serving | Kafka + baseline versions + Silver → staged/accepted Gold and repair queue | Competing live/history/repair jobs, expired worker token, changed-input rejection, late data, driver fail-closed takeover and recovery parity |
+| M07: serving publication | Pinned accepted Gold projection, full-payload verification, immutable retries, SQL-authorized sequence, activation reconciliation and mirrored freshness/correction status | Accepted Gold head/manifest/snapshots → typed ClickHouse staging → authorized complete-generation release views | Crash before marker, old marker after newer activation, empty generations, disappearing dimensions and pending-correction labels |
+| M08: dashboard | Provisioned Grafana A01–A07 views, generation-pinned queries, UTC/population labels, filters/drill-down and freshness; no metric recomputation | Read-only ClickHouse release/status views → versioned Grafana dashboard | Required analytics panels and reproducible example queries |
+| M09: observability/experiments | Metrics/log schema, run manifests, correctness audit and experimental reports | Component telemetry + controlled workload → evidence/artifacts | Counter consistency, timestamp definitions and repeatable experiment command |
+| M10: deployment/integration | Local profiles, images, distributed manifests, secrets interfaces and runbooks | Versioned module artifacts/config → reproducible environments | Independent-node placement, distributed smoke test, teardown/restart and persistent storage |
+
+Monitoring hooks and configuration contracts begin with each module; M09 does not defer all observability until the end. M10 defines portability interfaces early and implements infrastructure only in an authorized later phase.
+
+Phase 2 also persists frozen selections and per-slot acquisition/publication evidence in application SQL. Bounded M05 repairs own conservative dependency invalidation and revision-bound recomputation; see [implemented prerequisite contracts](../../storage/docs/phase2-prerequisites.md). These are not consumer-completion or continuous-scheduling features.
+
+## Control-plane boundaries
+
+The ingestion ledger owns expected files and publication progress, not analytical truth. The catalog or committed file manifests own table visibility. Kafka owns log offsets within retention. Canonical Silver owns deduplicated input facts. Gold owns analytical generations and baseline provenance. Serving is a disposable projection. The dashboard has read-only query access and must not contain hidden correction logic. Phase 4 implements M07/M08 under [`serving/`](../../serving/README.md); see its [contract/evidence](../modules/phase4.md). M09/M10 remain later work.
+
+Canonical Gold objects alone are candidates; the control ledger's conditional accepted head grants analytical publication, and a verified activation grants serving visibility. [Writer ownership/fencing](data_flow.md#writer-ownership-and-fencing) is normative: only one canonical commit owner initially, staging-only parallel workers, and no failover while the old writer may still commit. Iceberg table-level optimistic concurrency does not enforce application window ownership. Budget and observe commit-owner queue time alongside distributed task time.
+
+The local implementation uses one PostgreSQL server with separate control and Iceberg catalog databases and credentials; application tables reside in the control database's `m04` schema. That simplifies local operations but creates a shared availability dependency; document backups/restore and separate logical permissions. Do not add a REST catalog, schema registry, workflow platform or custom API merely to create service boundaries.
+
+The [Phase 2 storage design](../../storage/README.md) records approved contracts and tested bounded M04/M05 paths; [final verification/addendum](../../storage/docs/phase2-final-verification.md) records locally verified expected-coverage reconstruction and bounded correction revisions while preserving incomplete historical-baseline, full restore/maintenance and broader fault qualification. The [Phase 2 overview](../modules/phase2.md) is the module reading map. The M04 durable entry point uses PostgreSQL application progress; standalone Phase 1 uses local files. M04b producer completion is distinct from M06 processing/checkpoint proof; see the [Phase 3 implementation and local evidence](../modules/phase3.md). Independent staging workers lack canonical write credentials; owner-managed write executors need scoped canonical data-file access under the owner's job.
+
+## Contract review checklist
+
+Every module design specifies schema/envelope version, identity and grain, timestamp meaning, producer/consumer ownership, validation/error outcomes, retry/idempotency behavior, compatibility, configuration, telemetry, and representative fixtures. Changes that alter these contracts require explicit architectural review before consumers are modified.
+
+Avoid long-lived unbounded stream joins across Events, Mentions and GKG initially. Required native trends can be computed independently; historical/event-article drill-down uses bounded joins. If live joined topic-by-category enrichment becomes a requirement, separately design join keys, unmatched-record retention, time bounds and correction behavior.
+
+## Minimal observability contract
+
+Per module expose processed/valid/invalid/duplicate counts, bytes, failures/retries and run IDs. Ingestion adds expected/verified/missing files and availability delay; broker/consumers add offsets and lag; compute adds processed rates, batch duration, shuffle/state/checkpoint metrics as applicable; serving adds publication backlog, query latency and visible source cutoff. Capture CPU, RSS, disk I/O and network use for experiments.
+
+Use low-cardinality metric labels such as dataset/feed/module/status. File checksums, URLs, record IDs, detailed parse errors and snapshot IDs belong in structured logs or manifests, not Prometheus labels. Dashboard completeness derives from the ledger and consumed offset barriers, not a successful HTTP health check.

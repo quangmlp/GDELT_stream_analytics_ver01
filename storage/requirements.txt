@@ -1,0 +1,14 @@
+# Application dependencies; install into a project-local environment.
+# Includes the Phase 1 Kafka client pin; no second environment is required.
+-r ../requirements.txt
+boto3==1.40.61
+botocore==1.40.61
+s3transfer==0.14.0
+jmespath==1.0.1
+python-dateutil==2.9.0.post0
+six==1.17.0
+urllib3==2.5.0
+psycopg[binary]==3.2.13
+typing_extensions==4.15.0
+pyspark==4.1.3
+py4j==0.10.9.9

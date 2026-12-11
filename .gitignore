@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+
+.local-data/
+logs/
+*.log
+.venv/
+.env
+.env.*
+!.env.example
+
+lessons.md

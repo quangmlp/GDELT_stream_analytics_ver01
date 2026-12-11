@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700" viewBox="0 0 1120 700" role="img" aria-labelledby="title desc">
+  <title id="title">GDELT ingestion workflow</title>
+  <desc id="desc">Source manifests go through downloader and validator into immutable Bronze. Invalid archives are retained separately. Bronze feeds replay and incremental processing, which share a publisher that writes Kafka messages, parsing outputs, and publication progress.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; text-anchor: middle; fill: #172b4d; font-size: 17px; }
+      .heading { font-size: 19px; font-weight: bold; }
+      .small { font-size: 15px; fill: #475569; }
+      .box { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; rx: 12; }
+      .store { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 12; }
+      .warning { fill: #fff7ed; stroke: #d97706; stroke-width: 2; rx: 12; }
+      .edge { fill: none; stroke: #475569; stroke-width: 2.5; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1120" height="700" rx="16" fill="white"/>
+  <!-- Source retrieval and archive boundary -->
+  <rect class="box" x="30" y="45" width="230" height="95"/>
+  <text class="heading" x="145" y="82">GDELT manifests</text><text class="small" x="145" y="109">or fixed local fixtures</text>
+  <rect class="box" x="310" y="45" width="210" height="95"/>
+  <text class="heading" x="415" y="99">Downloader</text>
+  <rect class="box" x="570" y="45" width="210" height="95"/>
+  <text class="heading" x="675" y="99">Validator</text>
+  <rect class="store" x="850" y="45" width="240" height="95"/>
+  <text class="heading" x="970" y="82">Immutable Bronze</text><text class="small" x="970" y="109">Original ZIPs + registrations</text>
+  <path class="edge" d="M260 92 H310"/><path class="edge" d="M520 92 H570"/><path class="edge" d="M780 92 H850"/>
+  <rect class="warning" x="565" y="200" width="220" height="80"/>
+  <text class="heading" x="675" y="232">Invalid / partial</text><text class="small" x="675" y="258">Archive evidence retained</text>
+  <path class="edge" d="M675 140 V200"/>
+  <!-- Two archive consumers converge on the same publisher -->
+  <rect class="box" x="170" y="335" width="255" height="90"/>
+  <text class="heading" x="297" y="370">Replay</text><text class="small" x="297" y="397">Historical selection + rate</text>
+  <rect class="box" x="695" y="335" width="255" height="90"/>
+  <text class="heading" x="822" y="370">Incremental</text><text class="small" x="822" y="397">Destination progress</text>
+  <path class="edge" d="M970 140 V305 H297 V335"/>
+  <path class="edge" d="M822 305 V335"/>
+  <rect class="box" x="355" y="470" width="410" height="85"/>
+  <text class="heading" x="560" y="503">Shared publisher</text><text class="small" x="560" y="531">Parsers + acknowledged Kafka batches</text>
+  <path class="edge" d="M297 425 V450 H460 V470"/>
+  <path class="edge" d="M822 425 V450 H660 V470"/>
+  <!-- Independently inspectable output artifacts -->
+  <rect class="store" x="65" y="605" width="270" height="75"/>
+  <text class="heading" x="200" y="636">Kafka</text><text class="small" x="200" y="661">Dataset topics</text>
+  <rect class="store" x="425" y="605" width="270" height="75"/>
+  <text class="heading" x="560" y="636">Parsed outputs</text><text class="small" x="560" y="661">Valid / rejected JSONL</text>
+  <rect class="store" x="785" y="605" width="270" height="75"/>
+  <text class="heading" x="920" y="636">Publication progress</text><text class="small" x="920" y="661">Checkpoints + delivery receipts</text>
+  <path class="edge" d="M460 555 V580 H200 V605"/>
+  <path class="edge" d="M560 555 V605"/>
+  <path class="edge" d="M660 555 V580 H920 V605"/>
+</svg>

@@ -1,0 +1,1 @@
+"""Local GDELT ingestion components."""

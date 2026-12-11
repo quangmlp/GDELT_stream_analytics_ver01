@@ -1,0 +1,7 @@
+<clickhouse>
+  <max_server_memory_usage>1073741824</max_server_memory_usage>
+  <!-- Default MergeTree free-entry thresholds require pool_size * concurrency >= 20. -->
+  <background_pool_size>16</background_pool_size>
+  <background_schedule_pool_size>4</background_schedule_pool_size>
+  <profiles><default><max_threads>2</max_threads></default></profiles>
+</clickhouse>

@@ -1,0 +1,888 @@
+{
+  "schema": "correctness-audit-evidence-v1",
+  "created_at": "2026-11-29T10:46:57.254869+00:00",
+  "code_commit": "343b8a6b25cc7e408da8c0337add1b61e5cc0c95",
+  "audit_root": ".local-data/audits/correctness-20261129T101846Z",
+  "baseline": {
+    "started_at": "2026-11-29T10:19:01.736142+00:00",
+    "commit": "343b8a6b25cc7e408da8c0337add1b61e5cc0c95",
+    "status": " M .gitignore\n M docs/planning/development_roadmap.md\n M docs/planning/experiment_plan.md\n?? docs/modules/phase6.md\n?? docs/operations/phase6.md\n?? docs/planning/phase6/E01-input-throughput.md\n?? docs/planning/phase6/E02-window-size.md\n?? docs/planning/phase6/E03-scale-out.md\n?? docs/planning/phase6/E04-data-volume.md\n?? docs/planning/phase6/artifacts.md\n?? docs/planning/phase6/implementation-roadmap.md\n?? docs/planning/phase6/instrumentation.md\n?? docs/planning/phase6/methodology.md\n?? problem.md\n",
+    "python": "Python 3.14.4"
+  },
+  "environment_reference": "test_execution_evidence.md; private files referenced only, never copied",
+  "execution_records": [
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/browser-real-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "serving.tests.browser_smoke",
+        "--directory",
+        ".local-data/audits/correctness-20261129T101846Z/browser-real",
+        "--scope",
+        "p4_real_53a55e97c388",
+        "--publication",
+        "3346702a1284def4df9f2c2beab495e90675a2bc9c7a8a274b57856830f341e0",
+        "--endpoint",
+        "2026-11-06 00:30:00.000000",
+        "--expected-text",
+        "TAX_FNCACT",
+        "--expected-count",
+        "1909"
+      ],
+      "started_at": "2026-11-29T10:40:39.191409+00:00",
+      "finished_at": "2026-11-29T10:41:05.179557+00:00",
+      "duration_seconds": 25.98814560200026,
+      "exit_status": 0,
+      "log": ".local-data/audits/correctness-20261129T101846Z/browser-real.log"
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/connector-spike-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "processing",
+        "spike",
+        "--directory",
+        ".local-data/audits/correctness-20261129T101846Z/connector-spike",
+        "--phase",
+        "1"
+      ],
+      "started_at": "2026-11-29T10:27:21.858009+00:00",
+      "finished_at": "2026-11-29T10:27:29.085158+00:00",
+      "duration_seconds": 7.227144941999995,
+      "exit_status": 1,
+      "log": ".local-data/audits/correctness-20261129T101846Z/connector-spike.log"
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/followups-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        ".local-data/audits/correctness-20261129T101846Z/audit_followups.py"
+      ],
+      "started_at": "2026-11-29T10:37:55.776767+00:00",
+      "finished_at": "2026-11-29T10:37:57.245213+00:00",
+      "duration_seconds": 1.4684369379997406,
+      "exit_status": 0,
+      "log": ".local-data/audits/correctness-20261129T101846Z/followups.log"
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/history-arithmetic-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        ".local-data/audits/correctness-20261129T101846Z/audit_history.py"
+      ],
+      "started_at": "2026-11-29T10:30:00.693023+00:00",
+      "finished_at": "2026-11-29T10:30:01.678870+00:00",
+      "duration_seconds": 0.9858787299999676,
+      "exit_status": 0,
+      "log": ".local-data/audits/correctness-20261129T101846Z/history-arithmetic.log"
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/kafka-integration-clean-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_kafka.py",
+        "-v"
+      ],
+      "started_at": "2026-11-29T10:26:31.873827+00:00",
+      "finished_at": "2026-11-29T10:26:41.346441+00:00",
+      "duration_seconds": 9.472631764000198,
+      "exit_status": 0,
+      "environment": {
+        "M04_*": "unset",
+        "KAFKA_BOOTSTRAP_SERVERS": "localhost:9092"
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/kafka-integration-clean.log",
+      "discovered": 4,
+      "skipped": 0
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/kafka-integration.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_kafka.py",
+        "-v"
+      ],
+      "started_at": "2026-11-29T10:23:11.985252+00:00",
+      "finished_at": "2026-11-29T10:23:14.775956+00:00",
+      "duration_seconds": 2.7907348330004424,
+      "exit_status": 1,
+      "environment_overrides": {
+        "KAFKA_BOOTSTRAP_SERVERS": "localhost:9092",
+        "KAFKA_TEST_ARTIFACT_ROOT": "/home/canh/code/Big_data_store_processing/GDELT_stream_analytics/.local-data/audits/correctness-20261129T101846Z/kafka"
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/kafka-integration.log",
+      "discovered": 4,
+      "skipped": 0
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/offline-core.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "started_at": "2026-11-29T10:19:01.746672+00:00",
+      "finished_at": "2026-11-29T10:19:05.018727+00:00",
+      "duration_seconds": 3.272060668999984,
+      "exit_status": 0,
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "RUN_*": "unset",
+        "KAFKA_BOOTSTRAP_SERVERS": "unset"
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/offline-core.log",
+      "discovered": 153,
+      "skipped": 23
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/offline-serving.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "serving/tests",
+        "-v"
+      ],
+      "started_at": "2026-11-29T10:19:05.019139+00:00",
+      "finished_at": "2026-11-29T10:19:05.217294+00:00",
+      "duration_seconds": 0.19816897900000185,
+      "exit_status": 0,
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "RUN_*": "unset",
+        "KAFKA_BOOTSTRAP_SERVERS": "unset"
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/offline-serving.log",
+      "discovered": 17,
+      "skipped": 2
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/parsing-real-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        ".local-data/audits/correctness-20261129T101846Z/audit_parsing.py"
+      ],
+      "started_at": "2026-11-29T10:45:20.983540+00:00",
+      "finished_at": "2026-11-29T10:45:22.748184+00:00",
+      "duration_seconds": 1.7646291279997968,
+      "exit_status": 0,
+      "log": ".local-data/audits/correctness-20261129T101846Z/parsing-real.log"
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/postgres-contract.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_prerequisites_postgres.py",
+        "-v"
+      ],
+      "started_at": "2026-11-29T10:23:14.776662+00:00",
+      "finished_at": "2026-11-29T10:23:15.321672+00:00",
+      "duration_seconds": 0.5450381400000879,
+      "exit_status": 0,
+      "environment_overrides": {
+        "RUN_PHASE2_CONTRACT_SQL": "1"
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/postgres-contract.log",
+      "discovered": 1,
+      "skipped": 0
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/real-audit-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        ".local-data/audits/correctness-20261129T101846Z/audit_real.py"
+      ],
+      "started_at": "2026-11-29T10:25:44.877285+00:00",
+      "finished_at": "2026-11-29T10:25:45.667257+00:00",
+      "duration_seconds": 0.7900001450002492,
+      "exit_status": 1,
+      "environment": {
+        "PYTHONPATH": "repository root",
+        "private_files": [
+          ".local-data/m04.env",
+          ".local-data/phase4/services.env"
+        ]
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/real-audit.log"
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/real-audit-v2-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        ".local-data/audits/correctness-20261129T101846Z/audit_real_v2.py"
+      ],
+      "started_at": "2026-11-29T10:26:41.347274+00:00",
+      "finished_at": "2026-11-29T10:26:54.051760+00:00",
+      "duration_seconds": 12.7044948570001,
+      "exit_status": 0,
+      "environment": {
+        "M04_*": "existing private environment",
+        "KAFKA_BOOTSTRAP_SERVERS": "not used"
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/real-audit-v2.log"
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/real-audit-v3-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        ".local-data/audits/correctness-20261129T101846Z/audit_real_v3.py"
+      ],
+      "started_at": "2026-11-29T10:29:47.812301+00:00",
+      "finished_at": "2026-11-29T10:29:59.979148+00:00",
+      "duration_seconds": 12.166833270000097,
+      "exit_status": 0,
+      "log": ".local-data/audits/correctness-20261129T101846Z/real-audit-v3.log"
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/serving-protocol-execution.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        ".local-data/audits/correctness-20261129T101846Z/audit_serving.py"
+      ],
+      "started_at": "2026-11-29T10:29:59.979604+00:00",
+      "finished_at": "2026-11-29T10:30:00.692678+00:00",
+      "duration_seconds": 0.7130867109999599,
+      "exit_status": 0,
+      "log": ".local-data/audits/correctness-20261129T101846Z/serving-protocol.log"
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/spark-native-merge.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_storage_native_merge.py",
+        "-v"
+      ],
+      "started_at": "2026-11-29T10:21:41.096882+00:00",
+      "finished_at": "2026-11-29T10:21:47.102144+00:00",
+      "duration_seconds": 6.0052628249995905,
+      "exit_status": 1,
+      "environment_overrides": {
+        "RUN_PHASE2_NATIVE_MERGE": "1"
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/spark-native-merge.log",
+      "discovered": 1,
+      "skipped": 0
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/spark-numerical.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_gold.py",
+        "-v"
+      ],
+      "started_at": "2026-11-29T10:21:01.898748+00:00",
+      "finished_at": "2026-11-29T10:21:33.076325+00:00",
+      "duration_seconds": 31.177577689999907,
+      "exit_status": 0,
+      "environment_overrides": {
+        "RUN_M05_SPARK": "1"
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/spark-numerical.log",
+      "discovered": 8,
+      "skipped": 0
+    },
+    {
+      "metadata": ".local-data/audits/correctness-20261129T101846Z/spark-utc.json",
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "serving.tests.test_correctness",
+        "-v"
+      ],
+      "started_at": "2026-11-29T10:21:33.076773+00:00",
+      "finished_at": "2026-11-29T10:21:41.096364+00:00",
+      "duration_seconds": 8.019617546000063,
+      "exit_status": 0,
+      "environment_overrides": {
+        "RUN_M07_SPARK_UTC": "1",
+        "PYSPARK_SUBMIT_ARGS": "--driver-memory 512m pyspark-shell"
+      },
+      "log": ".local-data/audits/correctness-20261129T101846Z/spark-utc.log",
+      "discovered": 4,
+      "skipped": 0
+    }
+  ],
+  "initial_opt_in_skips": [
+    {
+      "suite": "offline-core",
+      "test": "test_real_registration_freeze_duplicate_conflict_and_owner_read (test_bronze_append_only.BronzeHandoffIntegrationTests.test_real_registration_freeze_duplicate_conflict_and_owner_read)",
+      "reason": "Opt-in existing PostgreSQL/SeaweedFS; creates new synthetic records and objects"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_hand_calculated_windows_distinct_baselines_and_empty_release (test_gold.GoldSparkTests.test_hand_calculated_windows_distinct_baselines_and_empty_release)",
+      "reason": "Opt-in isolated local Spark numerical reference"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_delivery_failure_is_not_completed_progress (test_kafka.KafkaIntegration.test_delivery_failure_is_not_completed_progress)",
+      "reason": "opt-in real local Kafka broker required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_fixture_cli_replay_and_incremental (test_kafka.KafkaIntegration.test_fixture_cli_replay_and_incremental)",
+      "reason": "opt-in real local Kafka broker required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_invalid_missing_and_unavailable_sources (test_kafka.KafkaIntegration.test_invalid_missing_and_unavailable_sources)",
+      "reason": "opt-in real local Kafka broker required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_real_producer_interruption_and_resume (test_kafka.KafkaIntegration.test_real_producer_interruption_and_resume)",
+      "reason": "opt-in real local Kafka broker required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_manifests_and_six_fixed_archives (test_live_smoke.LiveSmoke.test_manifests_and_six_fixed_archives)",
+      "reason": "explicit real-source smoke only"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_restart_stale_repair_dependency_propagation_and_clean_parity (test_prerequisites_native.NativePrerequisiteTests.test_restart_stale_repair_dependency_propagation_and_clean_parity)",
+      "reason": "Opt-in PostgreSQL isolated schema and retained native local Iceberg fixtures"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_committed_reconstruction_constraints_privileges_and_concurrency (test_prerequisites_postgres.PrerequisitePostgresTests.test_committed_reconstruction_constraints_privileges_and_concurrency)",
+      "reason": "Opt-in existing PostgreSQL; isolated retained schema only"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_retained_real_gkg_full_archive_stream_and_reference (test_processing_real_sample.RealSourceTests.test_retained_real_gkg_full_archive_stream_and_reference)",
+      "reason": "Opt-in retained real-source Kafka/Spark/S3/JDBC and batch comparison"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_actual_failures_resume_and_match_independent_reference (test_processing_recovery.RecoveryTests.test_actual_failures_resume_and_match_independent_reference)",
+      "reason": "Opt-in real Kafka/Spark/S3/JDBC failure and restart experiments"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_native_ingest_retry_pinned_read_and_rebuild_parity (test_prototype_silver.PrototypeSilverTests.test_native_ingest_retry_pinned_read_and_rebuild_parity)",
+      "reason": "Opt-in existing SQL/S3/Spark and explicitly selected synthetic source"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_canonical_cannot_create_publication_owner (test_storage_control_authorization.PostgresOwnerTests.test_canonical_cannot_create_publication_owner)",
+      "reason": "opt-in existing PostgreSQL and role credentials required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_canonical_owner_registration_update_and_stop (test_storage_control_authorization.PostgresOwnerTests.test_canonical_owner_registration_update_and_stop)",
+      "reason": "opt-in existing PostgreSQL and role credentials required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_fresh_policy_install_reapply_and_live_rls (test_storage_control_authorization.PostgresOwnerTests.test_fresh_policy_install_reapply_and_live_rls)",
+      "reason": "opt-in existing PostgreSQL and role credentials required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_ingestion_can_upsert_only_publication_scope (test_storage_control_authorization.PostgresOwnerTests.test_ingestion_can_upsert_only_publication_scope)",
+      "reason": "opt-in existing PostgreSQL and role credentials required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_unauthorized_upsert_cannot_modify_existing_owner (test_storage_control_authorization.PostgresOwnerTests.test_unauthorized_upsert_cannot_modify_existing_owner)",
+      "reason": "opt-in existing PostgreSQL and role credentials required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_worker_readonly_and_catalog_cannot_write (test_storage_control_authorization.PostgresOwnerTests.test_worker_readonly_and_catalog_cannot_write)",
+      "reason": "opt-in existing PostgreSQL and role credentials required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_real_table_initialization_with_ambient_bronze_credentials (test_storage_iceberg_authorization.IcebergInitializationTests.test_real_table_initialization_with_ambient_bronze_credentials)",
+      "reason": "opt-in cached Spark/Iceberg and existing services required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_owner_cannot_write_bronze_and_bronze_immutability_is_enforced (test_storage_iceberg_authorization.SeaweedAuthorizationTests.test_owner_cannot_write_bronze_and_bronze_immutability_is_enforced)",
+      "reason": "opt-in existing SeaweedFS role credentials required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_owner_metadata_and_multipart_and_other_roles_cannot_write_curated (test_storage_iceberg_authorization.SeaweedAuthorizationTests.test_owner_metadata_and_multipart_and_other_roles_cannot_write_curated)",
+      "reason": "opt-in existing SeaweedFS role credentials required"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_group_filter_workaround_preserves_conflicts_counts_and_commit_metadata (test_storage_native_merge.NativeMergeTests.test_group_filter_workaround_preserves_conflicts_counts_and_commit_metadata)",
+      "reason": "Opt-in temporary local Spark/Iceberg MERGE regression"
+    },
+    {
+      "suite": "offline-core",
+      "test": "test_python_worker_and_canonical_projection (test_storage_runtime.RuntimeTests.test_python_worker_and_canonical_projection)",
+      "reason": "opt-in installed PySpark/Java local worker test"
+    },
+    {
+      "suite": "offline-serving",
+      "test": "test_actual_staging_retry_empty_release_dimensions_and_ordering (test_clickhouse.ClickHouseTests.test_actual_staging_retry_empty_release_dimensions_and_ordering)",
+      "reason": "Opt-in isolated ClickHouse publication protocol"
+    },
+    {
+      "suite": "offline-serving",
+      "test": "test_export_is_host_timezone_independent_for_scalars_arrays_and_nulls (test_correctness.SparkTimezoneTests.test_export_is_host_timezone_independent_for_scalars_arrays_and_nulls)",
+      "reason": "Opt-in local Spark UTC conversion regression, no external services"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/audit_followups.py",
+      "bytes": 6485,
+      "sha256": "3b23ca62bf9039107c77d13788f83c668f8ffd958a80befe6e79b8e639611969"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/audit_history.py",
+      "bytes": 4143,
+      "sha256": "e3935556f5881bfb00a8b4f6f3cd081bf8d5c399fc9bde2f91a950fd5d8071fe"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/audit_parsing.py",
+      "bytes": 3338,
+      "sha256": "48b4a803a9cd28101d99a38fec6f75a0f713cff2beafbd1b7525967ed06b83eb"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/audit_real.py",
+      "bytes": 10649,
+      "sha256": "c423a4c2c3051b50cca1d98026cb967ed92eb1cb8b3c8d760536a974b65ad6c9"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/audit_real_v2.py",
+      "bytes": 10673,
+      "sha256": "cb1abc69a2b0dd9fb0b6cfdb2b94ead267795e817cce6fc731cc828189084011"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/audit_real_v3.py",
+      "bytes": 11260,
+      "sha256": "05963cb2b062b17354e09a265875d0f15dcbf6488640f3ffdb36cfa0cfa60355"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/audit_serving.py",
+      "bytes": 4384,
+      "sha256": "4c67824cd3f54209df4b9cfec7c5d26ca2d9e642087a7d9f3cc084ab5737ccdb"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/baseline.json",
+      "bytes": 672,
+      "sha256": "2294c5c2af13134a89b5f09654cee0d01838d250e949568ad034ed713c4ca95f"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/browser-real/browser-panel-responses.json",
+      "bytes": 17,
+      "sha256": "d9f72474de76f00ea8ed3c9a79e74b951d7c2b46defe3d87f5749f015948727e"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/browser-real/dashboard.png",
+      "bytes": 88600,
+      "sha256": "54e14135886cbe5b503673aff1125ab7a6159a392ed500c381f144b5a408b4a1"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/browser-real/firefox.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/browser-real/overview.png",
+      "bytes": 138853,
+      "sha256": "fd3fa1741605722fa017276b48ba2fc87b3c7a85ec7354178cd60d1d43673a3e"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/browser-real/result.json",
+      "bytes": 874,
+      "sha256": "b41275bc5608764e990f06710867a9a78a4711701bd91e76c1a81993b998497f"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/browser-real/scroll-containers.json",
+      "bytes": 138,
+      "sha256": "1182eae4761017ae67b7a9389c56c400f83883c611cde3dc09de88c1ae3f38a3"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/browser-real/visible-text.txt",
+      "bytes": 785,
+      "sha256": "bf63ed014b951186540d037171e438d4582f1dfae847336cbc5aa4bc10324560"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/browser-real-execution.json",
+      "bytes": 695,
+      "sha256": "78a8c662effd916fc1e0b790990b9add03f5ec5a2fad0637f9fc8a97674653a2"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/browser-real.log",
+      "bytes": 145,
+      "sha256": "7f0f03e4ca9f22e4491ac018a8e37352b811c0ccaf2b0a245913c660f9211697"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/connector-spike/checkpoint.binding.json",
+      "bytes": 289,
+      "sha256": "84effefe18713d98eb2e43255be078b802a75d175e2f0ef7aefe78087a50916c"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/connector-spike/input.json",
+      "bytes": 289,
+      "sha256": "84effefe18713d98eb2e43255be078b802a75d175e2f0ef7aefe78087a50916c"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/connector-spike/phase1-producer.json",
+      "bytes": 147,
+      "sha256": "f7849c610b1e9dd3b2118a2b12e370ca19ab13d0689410706b99d4cbee955a4e"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/connector-spike-execution.json",
+      "bytes": 456,
+      "sha256": "3565ccf472118ab4a2d87669e30c81538a25ca56c8a51936dfee1eb77e450399"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/connector-spike.log",
+      "bytes": 5757,
+      "sha256": "995024767bc7a0e7f9c2fb81ec1c73edbbb4ad1434e64a541f7604fc4e1b1d97"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/contract-edge-probes.json",
+      "bytes": 753,
+      "sha256": "0fc95a0b776ac6df9a2e7685d86a27b27bd01ad0cf117a1ac469736f639bdd15"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/followups-execution.json",
+      "bytes": 370,
+      "sha256": "a3e9edd5774b32d428b31027235fb155ff77daaf374ab565792580cd8b51526f"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/followups.json",
+      "bytes": 3845,
+      "sha256": "b39a82ec3176785c29b120125d1524eb84d200cd6272bff0de1016141df7ad46"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/followups.log",
+      "bytes": 3068,
+      "sha256": "fd863481054d42d2c453b68d16b1deedce554874d129cb56613d707efc1b3ccb"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/history-arithmetic-execution.json",
+      "bytes": 377,
+      "sha256": "7f52c67e9f5fb7ce088ffefa5bb411dae1e70abceff5b652a44b89196a1261ff"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/history-arithmetic.json",
+      "bytes": 6250,
+      "sha256": "7df7b6444cc6eaeef03eb6b60881816e077a8600a0ae33b64d9935e76e89648d"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/history-arithmetic.log",
+      "bytes": 4737,
+      "sha256": "9e17250cc940247294cba395a953fc6fc12a241643fc87343132a4177668fbf4"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/history-dashboard.json",
+      "bytes": 3669,
+      "sha256": "00fda028272f8a4577ca21bfc7b972320c5dfc3edca5712f549839ca7457d4ce"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/kafka-clean/test_delivery_failure_is_not_completed_progress/f0ff695e/evidence.json",
+      "bytes": 1823,
+      "sha256": "5b1b28d8be78ba5a2b19bd5a6dc02d98e2f362c61983b672ba1e1dc1bf9e0f82"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/kafka-clean/test_fixture_cli_replay_and_incremental/0ca646bf/evidence.json",
+      "bytes": 9154,
+      "sha256": "5ad995dc04cdd45739251c14cf32afbd36a32246b36bbc8065efeb7cd6c6f7db"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/kafka-clean/test_invalid_missing_and_unavailable_sources/7ede0389/evidence.json",
+      "bytes": 652,
+      "sha256": "e956be2851c0a92372eeb96854d444fd042212c011d86ef0035e5c2fa8db2f27"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/kafka-clean/test_real_producer_interruption_and_resume/5d3a4187/evidence.json",
+      "bytes": 2902,
+      "sha256": "5d004a28e7371ec97d7851ca48ab55196821c2bcfc9ba2f0e91a7f3f5f612ae6"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/kafka-integration-clean-execution.json",
+      "bytes": 509,
+      "sha256": "d9a167dc7d64e2f812235f57833b9e93ae7b832fc7f0501d965cd116a355a8f8"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/kafka-integration-clean.log",
+      "bytes": 32595,
+      "sha256": "12cb8a53b0d804fbbe488af4222b324e879a3993016f94e6ea22c40514afc5a5"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/kafka-integration.json",
+      "bytes": 646,
+      "sha256": "d18ebffbd28ecdf9ad10ccdbf19ee7f3dbb672e53ef915e8bc829bd3cc4c2215"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/kafka-integration.log",
+      "bytes": 60217,
+      "sha256": "1a57f73f3440c34eb8a5a22673cae9aa45c7fb91f5ef04916b6cc5d9706e399b"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/offline-core.json",
+      "bytes": 494,
+      "sha256": "a0425dedb7f778d2973f5c7ef75f35c0b1237ba654d7801c9847017ff14fdc6e"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/offline-core.log",
+      "bytes": 353038,
+      "sha256": "ea0418039f3c9f14092edcf98fb1f603cb15bab26992d7113319b027ab04ad0c"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/offline-serving.json",
+      "bytes": 507,
+      "sha256": "a21e2d0e640659439563c424b5c32ddf636aef0c76835c497fa91cd0f2b2de2d"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/offline-serving.log",
+      "bytes": 2978,
+      "sha256": "713742c60f6f4c10590b43a0a0f01868bb09ba481327eaa561b3f8fbdc5b7344"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/parsing-real-execution.json",
+      "bytes": 371,
+      "sha256": "2d4cef74d007b70d7f2c1b44e9d1ce3e5f7a1cd620343f6718191bc1db622e06"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/parsing-real.json",
+      "bytes": 2254,
+      "sha256": "b54b5976f869ff91d6dd39051ddde60208bcd24574a97ead10ba0a4c0745602b"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/parsing-real.log",
+      "bytes": 1799,
+      "sha256": "b7e9157b1044810823f7d1ef795fb48f9eca4aa0860af01089b98d6d6dfdfc61"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/postgres-contract.json",
+      "bytes": 496,
+      "sha256": "8eb33cba3347b18ed16b748596813ce595a84c0cad2d602f5dbc626c408f0a3f"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/postgres-contract.log",
+      "bytes": 462,
+      "sha256": "d66c918635e8a54f8dc5b3099fcb742e1e196a501dfeaf10c42106a46bdbc039"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-audit-execution.json",
+      "bytes": 525,
+      "sha256": "acd6a237ea3bb4d7f6ec123b29df20bc2c3d680fa6dd5da2fe5687377e782935"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-audit-v2-execution.json",
+      "bytes": 481,
+      "sha256": "712c7b7f10637a6c17a0291ce296880fc7e25c54657addebe0a811e0b51172a8"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-audit-v2.log",
+      "bytes": 5186,
+      "sha256": "e4dfe57b18e5d5840a4d857b2ff11102f7b1a94758e0e497e758b237c2cb4743"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-audit-v3-execution.json",
+      "bytes": 372,
+      "sha256": "bd5e98f8f70bd3a29b1988c3d07bd4717eb3545e8620b2d5cbdbbc5553822da5"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-audit-v3.json",
+      "bytes": 6161,
+      "sha256": "479c325b215bcdb30e3b309f04348fd9ee2b74b13d9dc6432844109363f57d37"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-audit-v3.log",
+      "bytes": 5186,
+      "sha256": "72332ccea2ab057218f6cdd4dca98a49669e66a2b9832886d99121bebdcd2fb5"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-audit.json",
+      "bytes": 6161,
+      "sha256": "746c575ad0be7ecab86340968e8a42dec1c3aa3ad1bcf7c9315523e9d5164cca"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-audit.log",
+      "bytes": 364,
+      "sha256": "34c66afb20bd8fb82c48b21acb9092179ae6ffab5f6ac73583372fd999cbe8d8"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-dashboard-v3.json",
+      "bytes": 3684,
+      "sha256": "0bef218c71f3590732e8f7dbfd978511dcbfacc983bff379b87b4a54762f1e6f"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/real-dashboard.json",
+      "bytes": 3682,
+      "sha256": "76d5d6cbec2987f50fe491370392a372ae49f3a2b5965611d548370094e64168"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/retained-evidence-index.json",
+      "bytes": 2366,
+      "sha256": "35aba013972613170fdc9b911d5aedc2410b3f3fe5632802dbe29201b39fedb2"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/service-preflight.json",
+      "bytes": 187,
+      "sha256": "ea23d383af70ab960b4ae428d5a5505ee694bd1f054267a94f0111adba584a9d"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/serving-protocol-execution.json",
+      "bytes": 375,
+      "sha256": "dc81e21531277a8d1de9f16ef51003452694c130dfadc5566dea8d4091be5046"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/serving-protocol.json",
+      "bytes": 916,
+      "sha256": "713aa4c70bf7489511a4fee70c395b40125de2034430e0e6386c14714b32c59a"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/serving-protocol.log",
+      "bytes": 845,
+      "sha256": "5e307564737dafcdad8a8b8ebd31b27b66d60fc555af2d7969ba810fc2c152d7"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/spark-native-merge.json",
+      "bytes": 495,
+      "sha256": "63aa66c8f951026bfa6726bd4c8869383cd29ff569c50331e04a2e8f4acec151"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/spark-native-merge.log",
+      "bytes": 2283,
+      "sha256": "41ac7ff2c08f303c2524f6caf7e025728e0763a1e6287d139e1dc8830c983893"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/spark-numerical.json",
+      "bytes": 466,
+      "sha256": "e4738cfa0c3be089e96133d00d58e50dc22eaf40804d8862c595d1c709cd724c"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/spark-numerical.log",
+      "bytes": 5410,
+      "sha256": "3ae645db1003954d218cf5bc5f0ef544a28d13acb6edf75d49ea489039ea4c2a"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/spark-utc.json",
+      "bytes": 497,
+      "sha256": "8775122d46ee9f70c1447cde28d2d96fd09792a74597b07a64641de1bda7b99b"
+    },
+    {
+      "path": ".local-data/audits/correctness-20261129T101846Z/spark-utc.log",
+      "bytes": 1758,
+      "sha256": "3219b71ee5f549317ec92f6cb9f2a123afbb9ce1f20711b34414c79adb79d716"
+    },
+    {
+      "path": ".local-data/phase2-prerequisites/postgres-p2_contract_7396489d37224a39.json",
+      "bytes": 701,
+      "sha256": "f1e6637ff4dceba4ac90239ddbedb6a50a4467850b58813411511451f0a759a0"
+    }
+  ],
+  "retained_report_references": [
+    {
+      "path": ".local-data/phase4/real-20261123-v2/input.json",
+      "bytes": 126686,
+      "sha256": "d56f7b7d84a02df591512d605aae75a1709ece212cd5a0b6e5124780b982b109"
+    },
+    {
+      "path": ".local-data/phase4/real-20261123-v2/contract.json",
+      "bytes": 2365,
+      "sha256": "b424dcfbdb39bd67ff6d6da8691a60af0c5f5a191f9e4d5e0b160d398d85ecac"
+    },
+    {
+      "path": ".local-data/phase4/real-20261123-v2/verification-result.json",
+      "bytes": 5630,
+      "sha256": "5289d643685f48655b190375e2ec0d2b9e1837a0fe754fcd87e064ee1fc94cac"
+    },
+    {
+      "path": ".local-data/phase4/e2e-20261123-v2/result.json",
+      "bytes": 9790,
+      "sha256": "35c75d7dbf02551c0000a959bd64e44cbe86cc6f56f67b5b0141616c37eae374"
+    },
+    {
+      "path": ".local-data/phase3/m6-final-recovery-20261122/result.json",
+      "bytes": 14860,
+      "sha256": "10d83a94e09d785261427a5ac66c9e390344bfa61cba06e441186e7ddbf64dd8"
+    },
+    {
+      "path": ".local-data/phase3/m6-final-reference-20261122/reference-result.json",
+      "bytes": 1351,
+      "sha256": "366ee46cdf2d3fcb0a6e392f7f20038256ab6b08afcf5d89e7d19ee18552018a"
+    },
+    {
+      "path": ".local-data/phase3/m6-real-20261122/reference/reference-result.json",
+      "bytes": 1136,
+      "sha256": "97bee17070bd7fd9f6327f94685df11233afa1af05aa65dc2ed66bd0c90d8b25"
+    },
+    {
+      "path": ".local-data/phase3/m5-20261122-v2/timer-result.json",
+      "bytes": 2668,
+      "sha256": "2550b4e94543dba5c6e4854e4ce0fcbb5e3cd1caf5413aeb974debc5d2fea928"
+    },
+    {
+      "path": ".local-data/phase3/m5-20261122-v2/late-check-result.json",
+      "bytes": 1172,
+      "sha256": "b6ce40185bf81e7f37fb7b9d8b839080f07c0d558dc3aede5595ad801541914f"
+    }
+  ],
+  "private_exclusions": [
+    "browser-real/profile/**",
+    "private environment files and credentials"
+  ],
+  "qualification": "Fresh tests and read-only retained-data audit; no fresh native full chain under mismatching JVM",
+  "application_changes": false
+}

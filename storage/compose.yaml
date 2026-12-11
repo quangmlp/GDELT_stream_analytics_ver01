@@ -1,0 +1,30 @@
+# Service-only profile: Python/Spark/Scala run in the host's existing project .venv.
+# These PostgreSQL/S3 images have no dependency on the host Python ABI.
+name: gdelt-m04
+services:
+  postgres:
+    image: postgres:16.10-bookworm
+    environment:
+      POSTGRES_PASSWORD: canh_postgres_001
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 12
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.53
+    # Fixture headroom for volume growth; slot count is not a disk/RAM quota.
+    command: ["server", "-dir=/data", "-s3", "-ip=seaweedfs", "-ip.bind=0.0.0.0", "-volume.max=32", "-master.volumeSizeLimitMB=64", "-s3.config=/etc/seaweedfs/s3.json", "-s3.port.iceberg=0", "-s3.port.lance=0"]
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - seaweed-data:/data
+      - ../.local-data/m04-s3.json:/etc/seaweedfs/s3.json:ro
+    mem_limit: 512m
+volumes:
+  postgres-data:
+  seaweed-data:

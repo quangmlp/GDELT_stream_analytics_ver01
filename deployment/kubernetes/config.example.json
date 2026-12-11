@@ -1,0 +1,121 @@
+{
+  "application_artifact": "REQUIRED",
+  "cluster_dns": "cluster.local",
+  "context": "REQUIRED",
+  "deployment_id": "gdelt-cloud-01",
+  "image_pull_secrets": [],
+  "images": {
+    "application": "REQUIRED",
+    "clickhouse": "REQUIRED",
+    "grafana": "REQUIRED",
+    "kafka": "REQUIRED",
+    "postgres": "REQUIRED",
+    "seaweedfs": "REQUIRED"
+  },
+  "kafka_cluster_id": "REQUIRED",
+  "kubernetes_version": "REQUIRED",
+  "namespace": "gdelt-cloud",
+  "node_selectors": {
+    "compute": {
+      "gdelt.io/pool": "compute"
+    },
+    "services": {
+      "gdelt.io/pool": "services"
+    }
+  },
+  "region": "us-east-1",
+  "resources": {
+    "clickhouse": {
+      "limits": {
+        "cpu": "4",
+        "memory": "8Gi"
+      },
+      "requests": {
+        "cpu": "2",
+        "memory": "4Gi"
+      }
+    },
+    "driver": {
+      "limits": {
+        "cpu": "4",
+        "memory": "8Gi"
+      },
+      "requests": {
+        "cpu": "2",
+        "memory": "4Gi"
+      }
+    },
+    "grafana": {
+      "limits": {
+        "cpu": "1",
+        "memory": "1Gi"
+      },
+      "requests": {
+        "cpu": "250m",
+        "memory": "512Mi"
+      }
+    },
+    "kafka": {
+      "limits": {
+        "cpu": "2",
+        "memory": "4Gi"
+      },
+      "requests": {
+        "cpu": "1",
+        "memory": "2Gi"
+      }
+    },
+    "postgres": {
+      "limits": {
+        "cpu": "2",
+        "memory": "4Gi"
+      },
+      "requests": {
+        "cpu": "500m",
+        "memory": "2Gi"
+      }
+    },
+    "seaweedfs": {
+      "limits": {
+        "cpu": "2",
+        "memory": "4Gi"
+      },
+      "requests": {
+        "cpu": "1",
+        "memory": "2Gi"
+      }
+    },
+    "spark-master": {
+      "limits": {
+        "cpu": "1",
+        "memory": "1Gi"
+      },
+      "requests": {
+        "cpu": "250m",
+        "memory": "512Mi"
+      }
+    },
+    "spark-worker": {
+      "limits": {
+        "cpu": "2",
+        "memory": "8Gi"
+      },
+      "requests": {
+        "cpu": "2",
+        "memory": "6Gi"
+      }
+    }
+  },
+  "retention_hours": 168,
+  "storage": {
+    "clickhouse": "40Gi",
+    "epoch": "20Gi",
+    "grafana": "5Gi",
+    "kafka": "50Gi",
+    "postgres": "20Gi",
+    "seaweedfs": "100Gi"
+  },
+  "storage_class": "REQUIRED",
+  "topic_partitions": 3,
+  "topic_prefix": "gdelt-cloud-01"
+}

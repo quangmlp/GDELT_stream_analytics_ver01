@@ -1,0 +1,901 @@
+{
+  "uid": "gdelt-phase4",
+  "title": "GDELT \u2014 accepted rolling analytics",
+  "schemaVersion": 41,
+  "version": 1,
+  "timezone": "utc",
+  "refresh": "60s",
+  "editable": false,
+  "tags": [
+    "GDELT",
+    "M08"
+  ],
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "scope",
+        "label": "Scope",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "gdelt-clickhouse"
+        },
+        "query": "SELECT scope FROM gdelt_serving.active_releases WHERE scope NOT LIKE 'p4_contract_%' ORDER BY startsWith(scope,'p4_real_') DESC,scope",
+        "definition": "SELECT scope FROM gdelt_serving.active_releases WHERE scope NOT LIKE 'p4_contract_%' ORDER BY startsWith(scope,'p4_real_') DESC,scope",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {}
+      },
+      {
+        "name": "publication",
+        "label": "Publication",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "gdelt-clickhouse"
+        },
+        "query": "SELECT publication_id FROM gdelt_serving.active_releases WHERE scope=${scope:sqlstring}",
+        "definition": "SELECT publication_id FROM gdelt_serving.active_releases WHERE scope=${scope:sqlstring}",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {}
+      },
+      {
+        "name": "width",
+        "label": "Rolling width (minutes)",
+        "type": "custom",
+        "query": "15,60,1440",
+        "current": {
+          "text": "15",
+          "value": "15"
+        },
+        "options": [
+          {
+            "text": "15",
+            "value": "15",
+            "selected": true
+          },
+          {
+            "text": "60",
+            "value": "60",
+            "selected": false
+          },
+          {
+            "text": "1440",
+            "value": "1440",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "endpoint",
+        "label": "Endpoint",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "gdelt-clickhouse"
+        },
+        "query": "SELECT DISTINCT toString(window_end) FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) ORDER BY 1 DESC",
+        "definition": "SELECT DISTINCT toString(window_end) FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) ORDER BY 1 DESC",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {}
+      },
+      {
+        "name": "kind",
+        "type": "custom",
+        "query": "theme,person,organization",
+        "current": {
+          "text": "theme",
+          "value": "theme"
+        }
+      },
+      {
+        "name": "dimension",
+        "label": "Dimension",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "gdelt-clickhouse"
+        },
+        "query": "SELECT 'ALL' UNION ALL SELECT DISTINCT dimension FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A03' AND dimension_kind=${kind:sqlstring} ORDER BY 1",
+        "definition": "SELECT 'ALL' UNION ALL SELECT DISTINCT dimension FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A03' AND dimension_kind=${kind:sqlstring} ORDER BY 1",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {
+          "text": "ALL",
+          "value": "ALL"
+        }
+      },
+      {
+        "name": "country",
+        "label": "Country",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "gdelt-clickhouse"
+        },
+        "query": "SELECT 'ALL' UNION ALL SELECT DISTINCT dimension FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A01' AND dimension_kind='country' ORDER BY 1",
+        "definition": "SELECT 'ALL' UNION ALL SELECT DISTINCT dimension FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A01' AND dimension_kind='country' ORDER BY 1",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {
+          "text": "ALL",
+          "value": "ALL"
+        }
+      },
+      {
+        "name": "category_level",
+        "label": "Category hierarchy",
+        "type": "custom",
+        "query": "root,base,action",
+        "current": {
+          "text": "root",
+          "value": "root"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Generation, coverage clock and serving freshness",
+      "description": "A release pins all panels. Status is checked by M07, not a live M06 read. If status_age_seconds grows, freshness is unknown. A pending correction labels last-good as-of values; it never silently rewrites them.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT r.source_generation,r.publication_id,r.sequence,\n      r.as_of AS input_availability_cutoff_utc,r.exported_at,r.accepted_at,s.accepted_generation,\n      s.pending_correction,s.state,s.checked_at AS status_checked_at,\n      dateDiff('second',parseDateTimeBestEffort(s.checked_at),now()) AS status_age_seconds,\n      r.publication_id != a.publication_id AS viewing_previous_release,\n      r.source_generation != s.accepted_generation AS serving_backlog\n      FROM gdelt_serving.active_releases a\n      INNER JOIN (SELECT * FROM gdelt_serving.activations_for_dashboard) r ON a.scope=r.scope\n      LEFT JOIN gdelt_serving.serving_status s ON r.scope=s.scope\n      WHERE r.scope=${scope:sqlstring} AND r.publication_id=${publication:sqlstring}",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "A07 \u2014 Which themes increased most strongly?",
+      "description": "Distinct eligible WEB documents; coverage-share baseline at daily comparison endpoints over preceding 28 days. Lift is the smoothed relative increase, not mentions growth. Empty means no eligible ranked theme.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT dimension AS theme,count,denominator,share,support,expected,excess,lift,score,eligibility,rank FROM gdelt_serving.released_bursts WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND dimension_kind='theme' AND eligibility='RANKED' ORDER BY rank",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "A07 \u2014 Unranked themes: eligibility and support",
+      "description": "Unsupported, incomplete and below-threshold results stay explicitly labeled; unavailable surprise is not zero.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT dimension AS theme,count,denominator,share,support,expected,excess,lift,score,eligibility FROM gdelt_serving.released_bursts WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND dimension_kind='theme' AND eligibility!='RANKED' ORDER BY dimension",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "A03 \u2014 Topic / person / organization document attention",
+      "description": "web_documents_v1: distinct WEB documents per label; denominator includes unlabeled documents. Label totals may exceed N. Source names and source identifiers are retained as supplied upstream.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT dimension_kind,dimension,count,denominator,share,sources,evidence,source_complete,quality_complete,missing_sources,population FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A03' AND dimension_kind=${kind:sqlstring} AND (${dimension:sqlstring}='ALL' OR dimension=${dimension:sqlstring}) ORDER BY count DESC,dimension",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "A07 \u2014 Separate entity rankings",
+      "description": "Person and organization ranks are independent lists; do not combine them with theme ranks.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT dimension_kind,dimension,count,share,support,expected,excess,lift,score,eligibility,rank FROM gdelt_serving.released_bursts WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND dimension_kind IN ('person','organization') ORDER BY dimension_kind,rank NULLS LAST,dimension",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "A01 \u2014 Action-country event activity",
+      "description": "events_feed_union_v1, distinct GDELT event IDs by first observation; action country, not actor affiliation or independently verified incident counts. UNKNOWN remains explicit.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT dimension AS action_country,count,denominator,share,population,source_complete,quality_complete,missing_sources FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A01' AND dimension_kind='country' AND (${country:sqlstring}='ALL' OR dimension=${country:sqlstring}) ORDER BY count DESC,dimension",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "A02 \u2014 Category distribution / hierarchy drill-down",
+      "description": "Root is the initial view; select base/action to drill into those separate distributions. Every level uses eligible event E as denominator; levels are never summed.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT dimension_kind,dimension AS event_category,count,denominator,share,source_complete,quality_complete FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A02' AND dimension_kind=${category_level:sqlstring} ORDER BY count DESC,dimension",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "A04 \u2014 Media attention by event",
+      "description": "WEB Mentions: distinct event-document pairs. This is separate from GKG topic attention. Supporting source identifiers are available in evidence.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT dimension AS event_id,count AS distinct_event_document_pairs,denominator AS total_pairs,share,sources,evidence,source_complete,quality_complete,population FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A04' AND dimension_kind='event' ORDER BY count DESC,dimension",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "A05 \u2014 Geographic concentration and coordinate coverage",
+      "description": "Known action-country total K / eligible events E; HHI and geographic coverage are upstream values. Missing coordinates are not zero coordinates.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT dimension_kind,count,denominator,share,hhi,coverage,source_complete,quality_complete FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A05' AND dimension_kind IN ('concentration','coordinate_coverage') ORDER BY dimension_kind",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "geomap",
+      "title": "A05 \u2014 Valid action coordinates",
+      "description": "Only valid action coordinates. This map does not infer clusters, actor origin or event severity.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT latitude,longitude,dimension AS event_id,count,coverage FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND metric='A05' AND dimension_kind='coordinate'",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "zero",
+          "lat": 0,
+          "lon": 0,
+          "zoom": 1
+        },
+        "basemap": {
+          "type": "default"
+        },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "Action coordinates",
+            "location": {
+              "mode": "coords",
+              "latitude": "latitude",
+              "longitude": "longitude"
+            },
+            "config": {
+              "style": {
+                "size": {
+                  "fixed": 5
+                },
+                "color": {
+                  "fixed": "blue"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "A06 \u2014 Rolling totals over observation time (UTC)",
+      "description": "Every endpoint is a rolling [T-W,T) interval, stepped at 15 minutes, not a tumbling or cumulative bucket. Use the width selector for 15m/1h/24h.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT window_end,metric,dimension_kind,count,denominator,source_complete,quality_complete,population FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND ((metric IN ('A01','A03') AND dimension_kind='total') OR (metric='A04' AND dimension_kind IN ('pairs','documents'))) ORDER BY window_end,metric,dimension_kind",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "A04 / A06 \u2014 Rolling media-attention trends",
+      "description": "Separate series for GKG eligible WEB documents, Mentions WEB documents and event-document pairs. Values come directly from accepted Gold; do not add these different populations.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT window_end AS time,concat(metric,':',dimension_kind,':',population) AS series,toFloat64(count) AS value FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND ((metric='A03' AND dimension_kind='total') OR (metric='A04' AND dimension_kind IN ('pairs','documents'))) ORDER BY time,series",
+          "format": 0,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "A07 \u2014 Baseline support and training provenance",
+      "description": "Eligible historical N>0 windows include genuine absent-topic zeros. A minimum of seven supports ranking; source population and coverage policy must match.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 50,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT dimension_kind,dimension,support,mean_share,stddev_share,training_cutoff,training_ends FROM gdelt_serving.released_baselines WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND dimension_kind=${kind:sqlstring} AND (${dimension:sqlstring}='ALL' OR dimension=${dimension:sqlstring}) ORDER BY dimension",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "A06 \u2014 Selected interval and population coverage",
+      "description": "Observation time: Events first observed, Mentions observed, GKG document observation proxy. The input availability cutoff is separate from event time. Missing or degraded coverage is never a complete zero.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "gdelt-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "gdelt-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "sql",
+          "rawSql": "SELECT window_end-toIntervalMinute(width_minutes) AS window_start_utc,window_end AS window_end_exclusive_utc,width_minutes,metric,dimension_kind,count,denominator,population,missing_sources,source_complete,quality_complete FROM gdelt_serving.released_windows WHERE scope=${scope:sqlstring} AND publication_id=${publication:sqlstring} AND width_minutes=toInt32(${width:sqlstring}) AND toString(window_end)=${endpoint:sqlstring} AND ((metric IN ('A01','A03') AND dimension_kind='total') OR (metric='A04' AND dimension_kind IN ('pairs','documents'))) ORDER BY metric,dimension_kind",
+          "format": 1,
+          "meta": {
+            "builderOptions": {
+              "mode": "list",
+              "queryType": "table"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "noValue": "Unavailable"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    }
+  ]
+}
