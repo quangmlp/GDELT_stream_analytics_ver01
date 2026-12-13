@@ -19,6 +19,11 @@ def validate(c,value):
         raise ValueError('Frozen source publications/window endpoints required')
     for stamp in [value['as_of'],*value['ends']]:
         if datetime.fromisoformat(stamp).tzinfo is None:raise ValueError('Explicit timezones required')
+    if 'max_offsets' in value:
+        from .planner import MAX_FROZEN_EPOCH_OFFSETS
+        cap=value['max_offsets']
+        if isinstance(cap,bool) or not isinstance(cap,int) or not 1<=cap<=MAX_FROZEN_EPOCH_OFFSETS:
+            raise ValueError('Frozen max_offsets must be an integer between 1 and '+str(MAX_FROZEN_EPOCH_OFFSETS))
     expected={c['topic_prefix']+'.'+dataset for dataset in ('events','mentions','gkg')}
     offsets=value['initial_offsets'];destination=value['destination']
     if not isinstance(offsets,dict) or not offsets or not set(offsets)<=expected:raise ValueError('Frozen topic selection differs')

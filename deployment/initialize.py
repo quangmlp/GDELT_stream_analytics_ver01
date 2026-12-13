@@ -8,6 +8,11 @@ from .settings import fingerprint
 BUCKETS=('gdelt-bronze','gdelt-curated','gdelt-staging')
 
 
+def buckets(c):
+    """SeaweedFS buckets; with ADR-005 GCS Bronze, SeaweedFS holds no Bronze bucket."""
+    return tuple(b for b in BUCKETS if not (c.get('bronze_store') and b=='gdelt-bronze'))
+
+
 def kafka(c):
     from confluent_kafka.admin import AdminClient
     from ingestion.publisher.security import client_config
@@ -66,8 +71,8 @@ def storage_health(c,result,*,admin=False):
             with psycopg.connect(dsn(c,role)) as connection:
                 if connection.execute('SELECT current_user').fetchone()[0]!='m04_'+{'control-owner':'control','ingestion':'ingestion','canonical':'canonical'}[role]:raise ValueError('SQL role mismatch')
     objects=Objects(Settings.environment(),role='ADMIN' if admin else 'OWNER')
-    for bucket in BUCKETS:objects.client.head_bucket(Bucket=bucket)
-    result['buckets']=list(BUCKETS)
+    for bucket in buckets(c):objects.client.head_bucket(Bucket=bucket)
+    result['buckets']=list(buckets(c))
     return result
 
 
@@ -153,7 +158,7 @@ def initialize_storage(c,pg,obj):
     for database in ('control','iceberg'):
         chunk=grants.split('\\connect '+database+'\n')[1].split('\\connect ')[0]
         with psycopg.connect(dsn(c,'postgres-admin',database),autocommit=True) as db:db.execute(chunk)
-    for bucket in BUCKETS:
+    for bucket in buckets(c):
         obj.client.create_bucket(**({'Bucket':bucket} if c['region']=='us-east-1' else
             {'Bucket':bucket,'CreateBucketConfiguration':{'LocationConstraint':c['region']}}))
 

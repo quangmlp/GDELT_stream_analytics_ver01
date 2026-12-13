@@ -16,6 +16,11 @@ from git_fixtures import clean_clone,git
 
 
 class GuardTests(unittest.TestCase):
+    def test_lineage_parent_is_the_recorded_qualified_a1(self):
+        from deployment.qualify_kafka import PARENT_IMAGE
+        record=json.loads(Path('deployment/images/a1-qualified-inputs.json').read_text())
+        self.assertEqual(PARENT_IMAGE,'gdelt-driver@'+record['image']['id'])
+
     def test_negative_probe_retains_async_client_until_future_finishes(self):
         import weakref
         from confluent_kafka import KafkaException,KafkaError
@@ -79,7 +84,9 @@ class GuardTests(unittest.TestCase):
             self.assertIn('docker network create --internal',script)
             self.assertIn('--pull=false --network=none',script)
             self.assertIn('verify-lineage --before',script)
-            self.assertIn('FROM gdelt-driver:a1-qualification-20261204',(output/'image-context/Dockerfile').read_text())
+            record=json.loads((Path(repository)/'deployment/images/a1-qualified-inputs.json').read_text())
+            locator=next(t for t in record['image']['tags'] if t.startswith('gdelt-driver:'))
+            self.assertIn('FROM '+locator,(output/'image-context/Dockerfile').read_text())
             self.assertIn('"$application_id" python -m deployment.qualify_kafka native',script)
             self.assertNotIn('docker push',script)
             self.assertNotIn('--publish',script)
@@ -104,8 +111,8 @@ class GuardTests(unittest.TestCase):
             manifest=json.loads((output/'stage-source.json').read_text())
             self.assertIsNone(manifest['parent_image'])
             self.assertEqual(result['state'],'SOURCE_FROZEN_IMAGE_BUILD_PENDING')
-            self.assertEqual(manifest['qualified_parent_local_identity']['id'],
-                'sha256:b81f6334839c1c6adee7a69217d1174483548acf57c2bfbf40e42a1d959bc3e8')
+            record=json.loads((Path(repository)/'deployment/images/a1-qualified-inputs.json').read_text())
+            self.assertEqual(manifest['qualified_parent_local_identity']['id'],record['image']['id'])
             self.assertFalse((output/'Dockerfile').exists())
             self.assertTrue((output/'source/deployment/node.py').is_file())
             self.assertFalse((output/'source/.local-data').exists())

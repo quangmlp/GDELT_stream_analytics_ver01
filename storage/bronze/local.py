@@ -34,12 +34,26 @@ def archive_source(root: Path, client: Client, source: Source) -> tuple[dict, st
             LOGGER.warning("Bronze conflict source=%s registration=%s", source.key, metadata_path)
             return metadata, "conflict"
         path = directory / metadata["archive"]
-        if digest(path) != metadata["sha256"]:
-            raise ValueError("Existing Bronze checksum mismatch")
-        if (source.md5 is None or source.md5 == metadata["md5"]) and (source.size is None or source.size == metadata["compressed_size"]):
-            validate_zip(path, source)
-            LOGGER.info("Bronze reuse source=%s archive=%s sha256=%s", source.key, path, metadata["sha256"])
-            return metadata, "archived"
+        unchanged = (source.md5 is None or source.md5 == metadata["md5"]) and (source.size is None or source.size == metadata["compressed_size"])
+        receipt_path = registration / "pruned.json"
+        if not path.exists():
+            # C1: the landing copy may be pruned only after Bronze verified and registered the same bytes.
+            if not receipt_path.exists():
+                raise ValueError("Landing archive missing without a verified Bronze receipt")
+            receipt = json.loads(receipt_path.read_text())
+            if receipt.get("state") != "REGISTERED" or receipt.get("sha256") != metadata["sha256"]:
+                raise ValueError("Pruned landing receipt does not match the registration")
+            if unchanged:
+                LOGGER.info("Bronze reuse source=%s pruned landing, verified receipt sha256=%s", source.key, metadata["sha256"])
+                return metadata, "archived"
+            # Upstream changed after pruning: download below; the existing registration makes it a conflict.
+        else:
+            if digest(path) != metadata["sha256"]:
+                raise ValueError("Existing Bronze checksum mismatch")
+            if unchanged:
+                validate_zip(path, source)
+                LOGGER.info("Bronze reuse source=%s archive=%s sha256=%s", source.key, path, metadata["sha256"])
+                return metadata, "archived"
     with tempfile.NamedTemporaryFile(dir=directory, prefix=".download-", delete=False) as out:
         temporary = Path(out.name)
     try:

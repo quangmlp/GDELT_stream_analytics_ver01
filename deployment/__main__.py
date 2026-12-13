@@ -13,12 +13,14 @@ from .settings import SECRET_KEYS, ROOT, canonical, example, fingerprint, load, 
 from .kubernetes import render
 
 
-def kube(c,args,*,body=None,missing=False):
+def kube(c,args,*,body=None,missing=False,parse=True):
     command=['kubectl','--context',c['context'],'--namespace',c['namespace'],*args]
     result=subprocess.run(command,input=None if body is None else canonical(body),capture_output=True)
     if result.returncode:
         # Kubernetes error output can include Secret request bodies. Never echo it.
         raise RuntimeError('kubectl '+args[0]+' failed; inspect access/resource prerequisites directly')
+    # Some verbs (delete) print text, not JSON; callers opt out of parsing explicitly.
+    if not parse:return None
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
@@ -147,15 +149,33 @@ PREREQUISITES={'serving':('gdelt-driver',),'reference':('gdelt-driver',),
 EPOCH_COMPONENTS=('gdelt-initialize','gdelt-health','gdelt-ingestion','gdelt-prepare','gdelt-stage-contract','gdelt-reference','gdelt-verify')
 
 
-def succeeded(c,name):
-    """A Job finished successfully: completionTime set (success only) and a succeeded pod."""
+EPOCH_SCOPED=('driver','reference','serving','verify')
+
+
+def epoch_of(value):
+    """Epoch a Job or ConfigMap belongs to; objects created before epoch roots are 'legacy'."""
+    return ((value or {}).get('metadata',{}).get('annotations') or {}).get('gdelt.io/epoch','legacy')
+
+
+def check_epoch(epoch):
+    import re
+    if epoch is not None and not re.fullmatch('[0-9a-f]{12}',epoch):raise ValueError('Epoch key must be 12 lowercase hex characters')
+    return epoch
+
+
+def succeeded(c,name,epoch=None):
+    """A Job finished successfully for the same epoch: completionTime set (success only) and a succeeded pod."""
     value=kube(c,['get','job',name,'--ignore-not-found','-o','json'])
     status=(value or {}).get('status',{})
-    return bool(status.get('completionTime')) and status.get('succeeded',0)>=1 and not status.get('failed')
+    return (bool(status.get('completionTime')) and status.get('succeeded',0)>=1 and not status.get('failed')
+            and epoch_of(value)==(epoch or 'legacy'))
 
 
 def job(c,mode,args):
     spec=render(c)['jobs'][mode]
+    epoch=check_epoch(getattr(args,'epoch',None))
+    if epoch is not None and mode not in EPOCH_SCOPED:raise ValueError('--epoch applies only to driver, reference, serving and verify')
+    spec['metadata'].setdefault('annotations',{})['gdelt.io/epoch']=epoch or 'legacy'
     if mode=='verify':
         extra=[x for x in (getattr(args,'arguments',None) or []) if x!='--']
         if extra not in ([],['retry']):raise ValueError('verify accepts only an optional retry argument')
@@ -167,10 +187,13 @@ def job(c,mode,args):
         # Destination and paths are fixed by the deployment; disallow host/private overrides.
         if any(x.split('=')[0] in ('--root','--log-dir','--bronze-dir','--manifest-dir','--intermediate-dir','--fixture-dir','--bootstrap-servers','--topic-prefix') for x in extra):
             raise ValueError('Deployment ingestion paths and Kafka binding cannot be overridden')
-        if mode=='ingestion' and extra[0] not in ('historical','incremental','replay','reprocess','resume','summary'):raise ValueError('Ingestion subcommand must be first; use deployment-managed global paths')
+        if mode=='ingestion' and extra[0] not in ('historical','incremental','replay','reprocess','resume','summary','supervise'):raise ValueError('Ingestion subcommand must be first; use deployment-managed global paths')
         if mode=='ingestion' and extra[0] in ('incremental','replay'):
             extra+=['--bootstrap-servers',f'kafka.{c["namespace"]}.svc.{c["cluster_dns"]}:9093','--topic-prefix',c['topic_prefix']]
         spec['spec']['template']['spec']['containers'][0]['args']=extra
+    if epoch is not None:
+        container=spec['spec']['template']['spec']['containers'][0]
+        container['args']=['--epoch',epoch]+list(container.get('args') or [])
     if not args.execute:return {'action':'PLAN_ONLY','job':spec}
     owned(c)
     # CREATE, never apply/delete/retry: a retained old Job blocks a second launch.
@@ -181,8 +204,74 @@ def job(c,mode,args):
             old=kube(c,['get','job',other,'--ignore-not-found','-o','json'])
             if old and not old.get('status',{}).get('completionTime'):raise ValueError('Another epoch-volume operation is unresolved')
         for prerequisite in PREREQUISITES.get(mode,()):
-            if not succeeded(c,prerequisite):
+            if not succeeded(c,prerequisite,epoch):
                 raise ValueError(f'M06 must complete successfully ({prerequisite}) before the {mode} Job')
+    return kube(c,['create','-f','-','-o','json'],body=spec)
+
+
+def job_telemetry_records(items,source):
+    """Compact Job identities for gdelt_ops (no specs, environments or Secret data)."""
+    out=[]
+    for j in items:
+        meta=j.get('metadata',j);status=j.get('status',j)
+        out.append({'uid':meta['uid'],'name':meta['name'],'epoch':(meta.get('annotations') or {}).get('gdelt.io/epoch') if 'metadata' in j else None,
+            'startTime':status.get('startTime'),'completionTime':status.get('completionTime'),
+            'failedAt':next((x.get('lastTransitionTime') for x in status.get('conditions') or [] if x.get('type')=='Failed'),None),
+            'succeeded':status.get('succeeded',0),'failed':status.get('failed',0),
+            'conditions':[x.get('type') for x in status.get('conditions') or [] if x.get('status')=='True'],'source':source})
+    return out
+
+
+def telemetry_jobs(c,sources):
+    """Merge live Jobs with preserved Job records (raw Job JSON and collect outputs); raw records carry the epoch."""
+    found={}
+    def merge(rows):
+        for r in rows:
+            old=found.get(r['uid'])
+            found[r['uid']]={**(old or {}),**{k:v for k,v in r.items() if v not in (None,[],'') or not old}}
+    for root in sources:
+        files={*Path(root).rglob('*job*.json'),*Path(root).rglob('*retired*.json'),*Path(root).rglob('cluster-identities.json')}
+        for f in sorted(files):
+            try:value=json.loads(f.read_text())
+            except (ValueError,OSError):continue
+            meta=value.get('metadata',{}) if isinstance(value,dict) else {}
+            if (value.get('kind')=='Job' and meta.get('uid') and meta.get('namespace')==c['namespace']
+                    and meta.get('labels',{}).get('gdelt.io/deployment')==c['deployment_id']):  # never another deployment's Jobs
+                merge(job_telemetry_records([value],'preserved-job-record'))
+            elif isinstance(value,dict) and isinstance(value.get('jobs'),list) and value.get('deployment_id')==c['deployment_id']:
+                merge(job_telemetry_records([x for x in value['jobs'] if x.get('uid')],'collect'))
+    merge(job_telemetry_records(kube(c,['get','jobs','-o','json'])['items'],'live'))
+    return sorted(found.values(),key=lambda r:r.get('startTime') or '')
+
+
+def telemetry_command(c,args):
+    """M09 operator entry point: Jobs are created (never applied); the sampler stops on SIGTERM between ticks."""
+    import time as _time
+    spec=render(c)['jobs']['telemetry-setup' if args.action=='setup' else 'telemetry']
+    stamp=_time.strftime('%Y%m%d%H%M%S',_time.gmtime())
+    container=spec['spec']['template']['spec']['containers'][0]
+    if args.action=='stop-sampler':
+        if not args.execute:return {'action':'PLAN_ONLY','delete':'job/gdelt-telemetry-sampler (graceful)'}
+        owned(c);kube(c,['delete','job','gdelt-telemetry-sampler','--wait=true'],parse=False)
+        return {'action':'STOPPED','job':'gdelt-telemetry-sampler'}
+    if args.action=='sample':
+        if not 30<=args.interval<=300 or not 0<args.duration<=12*3600:raise ValueError('Sampler interval 30-300 s and duration up to 12 h')
+        spec['metadata']['name']='gdelt-telemetry-sampler'
+        container['args']=['sample','--interval',str(args.interval),'--duration',str(args.duration),'--collect-every',str(args.collect_every)]
+        spec['spec']['activeDeadlineSeconds']=args.duration+900
+    else:
+        spec['metadata']['name']=f'gdelt-telemetry-{args.action}-{stamp}'
+        container['args']={'setup':['setup'],'collect':['collect'],'backfill':['collect','--backfill']}[args.action]
+        spec['spec']['ttlSecondsAfterFinished']=6*3600
+    jobs=None if args.action=='setup' else telemetry_jobs(c,args.jobs_from)
+    body='\n'.join(json.dumps(j,sort_keys=True) for j in jobs or [])+'\n'
+    if len(body)>900_000:raise ValueError('Job records exceed the ConfigMap budget')
+    if not args.execute:return {'action':'PLAN_ONLY','job':spec,'job_records':len(jobs or [])}
+    owned(c)
+    if jobs is not None:
+        cm={'apiVersion':'v1','kind':'ConfigMap','metadata':{'name':'gdelt-telemetry-jobs','namespace':c['namespace'],
+            'labels':{'gdelt.io/deployment':c['deployment_id']}},'data':{'jobs.ndjson':body}}
+        kube(c,['apply','-f','-','-o','json'],body=cm)
     return kube(c,['create','-f','-','-o','json'],body=spec)
 
 
@@ -226,6 +315,67 @@ def contract_from_logs(c,text,output):
     return {'output':str(output),'prepared_epoch':found['prepared_epoch'],'contract_sha256':found['contract_sha256']}
 
 
+def stop_driver(c,execute,record,*,sleep=None,timeout=300):
+    """C5: gracefully delete the running driver pod (never --force) and record kubelet-confirmed removal."""
+    import hashlib,time
+    sleep=sleep or time.sleep
+    owned(c)
+    pods=[p for p in kube(c,['get','pods','-o','json'])['items'] if p['metadata'].get('labels',{}).get('job-name')=='gdelt-driver'
+          and p['status'].get('phase') in ('Pending','Running')]
+    if len(pods)!=1:raise ValueError('Expected exactly one running driver pod; found '+str(len(pods)))
+    p=pods[0];name,uid,node=p['metadata']['name'],p['metadata']['uid'],p['spec'].get('nodeName')
+    ready=lambda:any(n['metadata']['name']==node and any(x['type']=='Ready' and x['status']=='True' for x in n['status'].get('conditions',[]))
+                     for n in kube(c,['get','nodes','-o','json'])['items'])
+    plan={'pod':name,'uid':uid,'node':node,'method':'graceful-delete'}
+    if not execute:return {'action':'PLAN_ONLY',**plan}
+    if Path(record).exists():raise ValueError('Stop record exists; preserve it')
+    before=ready()
+    if not before:raise ValueError('Node is not Ready: graceful deletion cannot be confirmed; fence the node instead')
+    requested=__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()
+    kube(c,['delete','pod',name,'--wait=true'],parse=False)
+    deadline=time.monotonic()+timeout
+    while any(x['metadata']['uid']==uid for x in kube(c,['get','pods','-o','json'])['items']):
+        if time.monotonic()>deadline:raise TimeoutError('Pod object not removed; termination unconfirmed')
+        sleep(5)
+    value={'schema':'gdelt-c5-stop-record-v1',**plan,'deletion_requested_at':requested,
+           'removed_at':__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat(),
+           'removed_confirmed':True,'node_ready_before':before,'node_ready_after':ready(),
+           'basis':'API server removes a gracefully deleted pod only after the kubelet reports its containers terminated'}
+    value['record_sha256']=hashlib.sha256(canonical(value)).hexdigest()
+    Path(record).parent.mkdir(parents=True,exist_ok=True)
+    with Path(record).open('xb') as f:f.write(canonical(value)+b'\n')
+    return {'action':'STOPPED',**value}
+
+
+def recover_attempt(c,args):
+    """C5 control-machine half: Kubernetes stop proof -> immutable ConfigMap -> in-cluster recover Job."""
+    import hashlib
+    from .recovery import kube_proof
+    epoch=check_epoch(args.epoch)
+    owned(c)
+    pods=kube(c,['get','pods','-o','json'])['items'];nodes=kube(c,['get','nodes','-o','json'])['items']
+    active=[p['metadata']['name'] for p in pods if p['metadata'].get('labels',{}).get('job-name')
+            and p['metadata']['labels'].get('app.kubernetes.io/component')!='driver' and p['status'].get('phase') in ('Pending','Running')]
+    if active:raise ValueError('Running Job pods prevent recovery: '+','.join(sorted(active)))
+    stopped=[json.loads(Path(p).read_text()) for p in getattr(args,'stop_record',[])]
+    proof=kube_proof(pods,nodes,fenced=tuple(args.fenced_node),stopped=stopped)
+    raw=canonical(proof).decode();digest=hashlib.sha256(raw.encode()).hexdigest()
+    cm={'apiVersion':'v1','kind':'ConfigMap','metadata':{'name':'gdelt-recovery-proof-'+digest[:12],'namespace':c['namespace'],
+        'labels':{'gdelt.io/deployment':c['deployment_id']},'annotations':{'gdelt.io/epoch':epoch or 'legacy'}},
+        'immutable':True,'data':{'proof.json':raw}}
+    j=copy.deepcopy(render(c)['jobs']['driver']);j['metadata']['name']='gdelt-recover'
+    j['metadata'].setdefault('annotations',{})['gdelt.io/epoch']=epoch or 'legacy'
+    t=j['spec']['template'];t['spec']['containers'][0]['command'][-1]='recover'
+    if epoch:t['spec']['containers'][0]['args']=['--epoch',epoch]
+    t['spec']['volumes'].append({'name':'recovery','configMap':{'name':cm['metadata']['name']}})
+    t['spec']['containers'][0]['volumeMounts'].append({'name':'recovery','mountPath':'/run/recovery','readOnly':True})
+    if not args.execute:return {'action':'PLAN_ONLY','proof_sha256':digest,'proof':proof,'job':j}
+    if kube(c,['get','job','gdelt-recover','--ignore-not-found','-o','json']):raise ValueError('A recover Job exists; preserve and retire it first')
+    if not kube(c,['get','configmap',cm['metadata']['name'],'--ignore-not-found','-o','json']):kube(c,['create','-f','-','-o','json'],body=cm)
+    kube(c,['create','-f','-','-o','json'],body=j)
+    return {'action':'CREATED','proof_sha256':digest,'configmap':cm['metadata']['name'],'job':'gdelt-recover'}
+
+
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--config',type=Path)
@@ -234,15 +384,28 @@ def main(argv=None):
     pf=sub.add_parser('preflight');pf.add_argument('--cluster',action='store_true')
     r=sub.add_parser('render');r.add_argument('--output',type=Path,required=True)
     sub.add_parser('apply').add_argument('--execute',action='store_true')
+    up=sub.add_parser('update-image',help='Guarded in-place application-image update (ADR-003 amendment)');up.add_argument('--execute',action='store_true')
+    up.add_argument('--artifact-transition',action='store_true',help='Explicit owner-approved processing-artifact transition (new domains only)')
     s=sub.add_parser('install-secrets');s.add_argument('--directory',required=True);s.add_argument('--execute',action='store_true')
     for mode in ('initialize','health','driver','ingestion','prepare','serving','probe','reference','verify'):
         j=sub.add_parser(mode);j.add_argument('--execute',action='store_true')
+        if mode in EPOCH_SCOPED:j.add_argument('--epoch',help='C2 domain epoch key; omit for the legacy single-epoch layout')
         if mode in ('ingestion','prepare','serving','verify'):j.add_argument('arguments',nargs=argparse.REMAINDER)
-    st=sub.add_parser('stage-contract');st.add_argument('--contract',type=Path,required=True);st.add_argument('--execute',action='store_true')
+    st=sub.add_parser('stage-contract');st.add_argument('--contract',type=Path,required=True);st.add_argument('--execute',action='store_true');st.add_argument('--epoch')
     for name in ('status','recovery-assessment'):sub.add_parser(name)
+    ra=sub.add_parser('recover-attempt',help='C5: prove stop of an unresolved driver attempt and resolve it in-cluster')
+    ra.add_argument('--epoch');ra.add_argument('--fenced-node',action='append',default=[]);ra.add_argument('--execute',action='store_true')
+    ra.add_argument('--stop-record',action='append',default=[],type=Path)
+    sd=sub.add_parser('stop-driver',help='C5: gracefully stop a hung driver pod and record kubelet-confirmed removal')
+    sd.add_argument('--record',type=Path,required=True);sd.add_argument('--execute',action='store_true')
     logs=sub.add_parser('logs');logs.add_argument('pod');logs.add_argument('--tail',type=int,default=200)
     extract=sub.add_parser('contract-from-logs');extract.add_argument('pod');extract.add_argument('--output',type=Path,required=True)
     collect=sub.add_parser('collect');collect.add_argument('--output',type=Path,required=True)
+    tm=sub.add_parser('telemetry',help='M09: gdelt_ops setup, collection, backfill and the periodic sampler (read-only over pipeline state)')
+    tm.add_argument('action',choices=['setup','collect','backfill','sample','stop-sampler'])
+    tm.add_argument('--execute',action='store_true');tm.add_argument('--jobs-from',action='append',type=Path,default=[])
+    tm.add_argument('--interval',type=int,default=60);tm.add_argument('--duration',type=int,default=3600)
+    tm.add_argument('--collect-every',type=int,default=2)
     args=p.parse_args(argv)
     try:
         if args.command=='example':result=example()
@@ -259,6 +422,9 @@ def main(argv=None):
                 (args.output/'configuration.json').write_bytes(canonical(c)+b'\n')
                 result={'output':str(args.output),'config_sha256':fingerprint(c)}
             elif args.command=='install-secrets':result=secrets(c,args.directory,args.execute)
+            elif args.command=='update-image':
+                from .update import update_image
+                result=update_image(c,args.execute,kube,artifact_transition=args.artifact_transition)
             elif args.command=='apply':
                 if not args.execute:result={'action':'PLAN_ONLY','resources':[x['kind']+'/'+x['metadata']['name'] for x in render(c)['foundation']['items']]}
                 else:
@@ -276,25 +442,34 @@ def main(argv=None):
                 raw=args.contract.read_text();value=json.loads(raw)
                 from .contract import validate as validate_contract
                 validate_contract(c,value)
-                cm={'apiVersion':'v1','kind':'ConfigMap','metadata':{'name':'gdelt-epoch-contract','namespace':c['namespace'],
-                    'labels':{'gdelt.io/deployment':c['deployment_id']}},'immutable':True,'data':{'contract.json':raw}}
+                epoch=check_epoch(args.epoch)
+                if epoch is not None and value['query_epoch']!=epoch:raise ValueError('Contract epoch differs from --epoch')
+                cm_name='gdelt-epoch-contract'+('-'+epoch if epoch else '')
+                cm={'apiVersion':'v1','kind':'ConfigMap','metadata':{'name':cm_name,'namespace':c['namespace'],
+                    'labels':{'gdelt.io/deployment':c['deployment_id']},'annotations':{'gdelt.io/epoch':epoch or 'legacy'}},
+                    'immutable':True,'data':{'contract.json':raw}}
                 j=copy.deepcopy(render(c)['jobs']['driver']);j['metadata']['name']='gdelt-stage-contract'
+                j['metadata'].setdefault('annotations',{})['gdelt.io/epoch']=epoch or 'legacy'
                 template=j['spec']['template'];template['metadata']['labels']['app.kubernetes.io/component']='gdelt-stage-contract'
                 template['spec']['containers'][0]['command'][-1]='stage-contract'
-                template['spec']['volumes'].append({'name':'contract','configMap':{'name':'gdelt-epoch-contract'}})
+                if epoch:template['spec']['containers'][0]['args']=['--epoch',epoch]
+                template['spec']['volumes'].append({'name':'contract','configMap':{'name':cm_name}})
                 template['spec']['containers'][0]['volumeMounts'].append({'name':'contract','mountPath':'/run/contract','readOnly':True})
                 if args.execute:
                     owned(c)
                     for name in ('gdelt-'+m for m in EPOCH_JOBS):
                         existing=kube(c,['get','job',name,'--ignore-not-found','-o','json'])
                         if existing and (name=='gdelt-driver' or not existing.get('status',{}).get('completionTime')):raise ValueError('Driver or unresolved epoch-volume operation prevents staging')
-                    existing=kube(c,['get','configmap','gdelt-epoch-contract','--ignore-not-found','-o','json'])
+                    existing=kube(c,['get','configmap',cm_name,'--ignore-not-found','-o','json'])
                     if existing:
                         if existing.get('data')!=cm['data'] or existing.get('metadata',{}).get('labels',{}).get('gdelt.io/deployment')!=c['deployment_id'] or existing.get('immutable') is not True:
                             raise ValueError('Frozen contract differs or belongs to an unowned/mutable ConfigMap')
                     else:kube(c,['create','-f','-','-o','json'],body=cm)
                     result=kube(c,['create','-f','-','-o','json'],body=j)
                 else:result={'action':'PLAN_ONLY','contract_sha256':__import__('hashlib').sha256(raw.encode()).hexdigest(),'job':j}
+            elif args.command=='telemetry':result=telemetry_command(c,args)
+            elif args.command=='recover-attempt':result=recover_attempt(c,args)
+            elif args.command=='stop-driver':result=stop_driver(c,args.execute,args.record)
             elif args.command=='contract-from-logs':
                 owned(c)
                 r=subprocess.run(['kubectl','--context',c['context'],'-n',c['namespace'],'logs',args.pod],capture_output=True)

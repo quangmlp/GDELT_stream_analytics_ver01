@@ -23,7 +23,13 @@ from .package import ROOT,head_revision,require_clean_source,write_json
 from .stage_image import prepare_local as prepare_image
 
 KAFKA_IMAGE='apache/kafka@sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed'
-PARENT_IMAGE='gdelt-driver@sha256:b81f6334839c1c6adee7a69217d1174483548acf57c2bfbf40e42a1d959bc3e8'
+def qualified_parent(root=ROOT):
+    """The qualified A1 parent comes from the A1 record (single source of truth for overlays and reseal)."""
+    record=json.loads((Path(root)/'deployment/images/a1-qualified-inputs.json').read_text())
+    return 'gdelt-driver@'+record['image']['id']
+
+
+PARENT_IMAGE=qualified_parent()
 
 
 def openssl(*args):

@@ -4,7 +4,7 @@ from storage.config import Settings
 from storage.control import Control
 from storage.objects import Objects
 from storage.bronze.remote import Bronze
-from storage.gold import Gold,logical_digest,OUTPUTS
+from storage.gold import Gold,OUTPUTS,verify_content
 from processing.streaming.job import spark_session
 from .projection import canonical
 
@@ -23,6 +23,18 @@ def export_frame(frame):
             column=F.transform(column,lambda item:F.date_format(item,pattern))
         fields.append(column.alias(field.name))
     return frame.select(*fields)
+
+
+def verify_outputs(manifest,frames):
+    """Re-verify every pinned output against its receipt under the manifest's own hash policy version.
+
+    Existing manifests carry 'sorted-row-sha256-v1' and keep verifying with v1; a missing or unknown version is
+    refused (storage.gold.content_digest), never guessed."""
+    version=manifest.get('hash_policy_version')
+    for name in OUTPUTS:
+        receipt=manifest['outputs'][name]
+        if not verify_content(frames[name],version,receipt['row_count'],receipt['content_hash']):
+            raise ValueError('Pinned Gold content does not match accepted receipt')
 
 
 class Source:
@@ -47,12 +59,24 @@ class Source:
         if self.control.get('heads',self.gold.head_key)!=before or manifest['generation_id']!=before['generation_id']:
             raise ValueError('Accepted Gold changed during discovery; retry')
         rows={}
+        verify_outputs(manifest,frames)
         for name in OUTPUTS:
-            receipt=manifest['outputs'][name]
-            if logical_digest(frames[name])!=(receipt['row_count'],receipt['content_hash']):
-                raise ValueError('Pinned Gold content does not match accepted receipt')
-            rows[name]=[canonical(r.asDict(recursive=True)) for r in export_frame(frames[name]).toLocalIterator()]
+            rows[name]=PinnedRows(frames[name])
         return before,manifest,rows
 
     def close(self):
         self.spark.stop();self.control.close()
+
+
+class PinnedRows:
+    """Re-iterable rows of one pinned Gold output (Iceberg versionAsOf the accepted receipt).
+
+    Each iteration re-reads the same immutable snapshot partition by partition (no prefetch), so the driver
+    holds one partition and Python holds one row at a time. The publisher proves that two iterations yield the
+    same multiset; it never assumes it.
+    """
+    def __init__(self,frame):self.frame=frame
+
+    def __iter__(self):
+        for r in export_frame(self.frame).toLocalIterator(prefetchPartitions=False):
+            yield canonical(r.asDict(recursive=True))

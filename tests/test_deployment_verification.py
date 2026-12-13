@@ -58,7 +58,7 @@ class VerificationRenderingTests(unittest.TestCase):
             self.assertFalse(policy_allows(self.resources, service, 'gdelt-verify'), service)
         grafana = next(x for x in self.resources if x['kind'] == 'NetworkPolicy' and x['metadata']['name'] == 'gdelt-grafana')
         allowed = grafana['spec']['ingress'][0]['from'][0]['podSelector']['matchExpressions'][0]['values']
-        self.assertEqual(sorted(allowed), ['gdelt-health', 'gdelt-verify'])  # not broadly all workloads
+        self.assertEqual(sorted(allowed), ['gdelt-health', 'gdelt-telemetry', 'gdelt-verify'])  # not broadly all workloads; M09 probe
         self.assertEqual(grafana['spec']['ingress'][0]['ports'], [{'port': 3000, 'protocol': 'TCP'}])
 
     def test_no_service_or_policy_exposes_plaintext_s3(self):
@@ -124,6 +124,9 @@ class EvidenceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.work = Path(self.temp.name)
+        # verify() enforces contract = configuration = packaged artifact (R2 scoped rule); align the fixture with it.
+        patcher = patch('storage.manifests.artifact', lambda: ('rev', configuration()['application_artifact']))
+        patcher.start();self.addCleanup(patcher.stop)
 
     def write(self, relative, text='x'):
         path = self.work / relative;path.parent.mkdir(parents=True, exist_ok=True);path.write_text(text);return path
@@ -144,7 +147,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(manifest['worker-probe.json'], hashlib.sha256(b'worker-probe.json').hexdigest())
 
     def staged(self, reference='PASS'):
-        contract = {'query_epoch': 'abcdef012345'};raw = json.dumps(contract).encode()
+        contract = {'query_epoch': 'abcdef012345', 'artifact': configuration()['application_artifact']};raw = json.dumps(contract).encode()
         (self.work / 'contract.json').write_bytes(raw)
         self.write('prepared/abcdef012345/contract.json').write_bytes(raw)
         self.write('prepared/abcdef012345/state.json', json.dumps({'state': 'COMPLETE'}))
@@ -155,6 +158,16 @@ class EvidenceTests(unittest.TestCase):
         self.write('serving/receipt.json', '{}')
         self.write('evidence/driver.json', json.dumps({'pod': 'driver-pod', 'node': 'n1'}))
         self.write('evidence/executors-r.json', json.dumps({'state': 'RECORDED', 'distinct_hosts': ['10.0.0.5', '10.0.0.6']}))
+
+    def test_verify_refuses_a_contract_frozen_with_another_artifact(self):
+        self.staged()
+        raw = json.dumps({'query_epoch': 'abcdef012345', 'artifact': 'f' * 64}).encode()
+        (self.work / 'contract.json').write_bytes(raw);(self.work / 'prepared/abcdef012345/contract.json').write_bytes(raw)
+        with patch('serving.real.run') as run:
+            with self.assertRaisesRegex(ValueError, 'Execution/image artifact differs'):
+                node.verify(configuration(), self.work)
+            run.assert_not_called()
+        self.assertFalse((self.work / 'verification').exists())
 
     def test_verify_uses_split_layout_actual_identities_and_writes_manifest(self):
         self.staged()
@@ -260,6 +273,24 @@ class PlacementAndRetryTests(EvidenceTests):
                 with self.assertRaisesRegex(ValueError, 'changed logical facts or the active release: publication_id'):
                     node.verify(configuration(), self.work, retry=True)
 
+    def test_second_retry_is_refused_by_the_evidence_guard_without_running(self):
+        """O9 (2026-12-10): a repeated `verify -- retry` on an epoch whose retry already passed must stop at the
+        create-only guard before any serving run, leaving the first retry evidence byte-identical."""
+        self.staged()
+        original = {'result': 'PASS', 'publication_id': 'pub-1', 'source_generation': 'g', 'counts': {'windows': 3},
+                    'canonical_counts': {'events': 1}, 'scope': 's'}
+        with patch('sys.stdout', new_callable=io.StringIO):
+            with patch('serving.real.run', side_effect=self.first_verification(original)):
+                node.verify(configuration(), self.work)
+                node.verify(configuration(), self.work, retry=True)
+            before = {p: p.read_bytes() for p in sorted((self.work / 'verification-retry').rglob('*')) if p.is_file()}
+            with patch('serving.real.run') as run:
+                with self.assertRaisesRegex(ValueError, '^Verification evidence exists; preserve it$'):
+                    node.verify(configuration(), self.work, retry=True)
+                run.assert_not_called()
+        after = {p: p.read_bytes() for p in sorted((self.work / 'verification-retry').rglob('*')) if p.is_file()}
+        self.assertEqual(before, after)
+
     def test_verify_job_accepts_only_optional_retry(self):
         spec = job(configuration(), 'verify', argparse.Namespace(execute=False, arguments=['--', 'retry']))['job']
         self.assertEqual(spec['spec']['template']['spec']['containers'][0]['args'], ['retry'])
@@ -274,11 +305,11 @@ class PlacementAndRetryTests(EvidenceTests):
         with patch.object(node, 'load', return_value={'application_artifact': 'artifact'}), \
                 patch.object(node, 'configure', return_value='domain'), \
                 patch('deployment.runtime.verify', return_value=identity), \
-                patch.object(node, 'verify', side_effect=lambda c, retry=False: called.append(retry)), \
+                patch.object(node, 'verify', side_effect=lambda c, work, retry=False: called.append((str(work), retry))), \
                 patch.dict(os.environ, {'GDELT_CONFIG': '/dev/null'}):
             self.assertEqual(node.main(['verify']), 0)
             self.assertEqual(node.main(['verify', 'retry']), 0)
-        self.assertEqual(called, [False, True])
+        self.assertEqual(called, [('/work', False), ('/work', True)])
 
 
 class RealVerificationLayoutTests(unittest.TestCase):

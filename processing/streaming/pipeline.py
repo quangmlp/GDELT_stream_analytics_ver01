@@ -13,8 +13,16 @@ from .envelopes import decode_partition
 from .control import Consumer,claim
 
 
+GOLD_MODES=('per-batch','epoch')
+
+
 class Pipeline:
-    def __init__(self,settings,spark,contract):
+    def __init__(self,settings,spark,contract,*,gold_mode='per-batch'):
+        # 'per-batch' (default): a Gold generation after every micro-batch (existing M06 behaviour).
+        # 'epoch' (frozen epochs): every micro-batch applies Silver, then the existing Gold computation runs once
+        # against the final Silver of the complete frozen population. Same Gold formulas; no partial-epoch Gold.
+        if gold_mode not in GOLD_MODES:raise ValueError('Unknown Gold mode')
+        self.gold_mode=gold_mode
         self.settings,self.spark,self.contract=settings,spark,contract
         if contract['artifact']!=artifact()[1]:raise ValueError('Pipeline artifact differs from frozen execution')
         self.c=Control(settings.control_dsn)
@@ -29,6 +37,19 @@ class Pipeline:
         self.scope_key='m06:scope:'+self.gold.namespace
         scope=self.c.get('heads',self.scope_key)
         self.clock=utc(scope['clock'] if scope else contract.get('initial_clock',max(contract['ends'])))
+
+    def epoch_silver_complete(self):
+        """Every frozen source version is completely and digest-verifiably in Silver (consumer completion head)."""
+        query=self.c.get('heads',self.consumer.key)
+        return bool(query) and set(query.get('complete_versions',[]))==set(self.manifests)
+
+    def epoch_gold(self):
+        """Final state for an 'epoch' run: the scope generation is the accepted Gold head over complete Silver."""
+        scope=self.c.get('heads',self.scope_key);head=self.c.get('heads',self.gold.head_key)
+        complete=self.epoch_silver_complete()
+        accepted=bool(scope and head and scope.get('generation_id')==head.get('generation_id') and complete)
+        return {'state':'ACCEPTED' if accepted else 'INCOMPLETE','silver_complete':complete,
+                'generation_id':(scope or {}).get('generation_id')}
 
     def ends(self,clock):
         prior=self.c.get('heads',self.scope_key)
@@ -110,6 +131,10 @@ class Pipeline:
             _,frames=self.silver.read_head()
             self.consumer.advance(source_plan,frames,fault)
             plan={**plan,'silver_operation':result['id']};self.c.put('dirty',key,plan)
+            if self.gold_mode=='epoch' and not self.epoch_silver_complete():
+                # Frozen epoch: Silver for this micro-batch is receipted; Gold waits for the complete population.
+                plan={**plan,'state':'COMPLETE','gold':'DEFERRED_TO_EPOCH'};self.c.put('dirty',key,plan)
+                return plan
             return self._publish(plan,owner,fault)
 
     def tick(self,clock,fault=lambda stage:None):
@@ -131,6 +156,8 @@ class Pipeline:
                     identity('m06-zero-initialization',self.contract),owner=owner['token'])
                 _,frames=self.silver.read_head();self.consumer.advance(empty,frames)
             head=self.c.get('heads',self.settings.namespace)
+        if self.gold_mode=='epoch' and not self.epoch_silver_complete():
+            return {'state':'WAITING_FOR_EPOCH_SILVER'}  # never compute Gold over a partial frozen epoch
         scope=self.c.get('heads',self.scope_key)
         pending=self._pending('m06-timer-plan')
         query=self.c.get('heads',self.consumer.key)

@@ -60,10 +60,10 @@ class IdentityPolicyTests(unittest.TestCase):
         self.assertEqual(a['gkg_record_id'], b['gkg_record_id'])             # source record ID preserved
         republished = gkg_row('20261207120000-T0', 'https://a.example/1', version='v2')
         self.assertEqual(a['business_key'], republished['business_key'])     # identical republish collapses
-        self.assertEqual(a['equality_payload'], republished['equality_payload'])
+        self.assertEqual(a['payload_hash'], republished['payload_hash'])
         conflict = gkg_row('20261207120000-T0', 'https://a.example/1', themes='T9;', version='v2')
         self.assertEqual(a['business_key'], conflict['business_key'])         # true conflict: same key
-        self.assertNotEqual(a['equality_payload'], conflict['equality_payload'])
+        self.assertNotEqual(a['payload_hash'], conflict['payload_hash'])
         corrected = gkg_row('20261207120000-T0', 'https://a.example/1-corrected', version='v2')
         self.assertNotEqual(a['business_key'], corrected['business_key'])     # URL change: distinct (disclosed)
 
@@ -158,6 +158,38 @@ class CompletionTests(unittest.TestCase):
         result = list(source_digests(iter(rows), {'v1': m}, {'v1': (3, {3})}))
         self.assertEqual(result[0][0], 'v1')
         self.assertEqual(result[0][3], 1)   # row 3 is a recorded reject
+
+
+    def test_bronze_digests_reproduce_publisher_digest_and_detect_content_changes(self):
+        """ADR-010: the completion proof re-derives the publisher output and payloads from Bronze, not Silver."""
+        from processing.streaming.control import bronze_digests
+        m = manifest(version='v1')
+        lines = {1: gkg_line('20261207120000-T0', 'https://a/1'), 2: gkg_line('20261207120000-T1', 'https://a/2'),
+                 3: b'not\ta\tgkg\trow\n'}
+        read = lambda manifest_, numbers: {n: lines[n] for n in numbers if n in lines}
+        publisher = hashlib.sha256()
+        Row = lambda n, h=None, f=None: type('Row', (), {'file_version_id': 'v1', 'row_number': n,
+                                                           'payload_hash': h, 'source_fields': f})()
+        rows = []
+        for n in (1, 2):
+            parsed = PARSERS['gkg'](lines[n], source_id='v1', row_number=n)
+            source = expected_source('gkg', m['feed'], m['source_slot_utc'])
+            record = {'schema_version': PARSER_VERSION, 'dataset': 'gkg', 'feed': m['feed'], 'file_id': source.file_id,
+                      'file_version_id': 'v1', 'source_url': source.url, 'source_sha256': m['sha256'],
+                      'record': json.loads(dumps(asdict(parsed)))}
+            from storage.manifests import serialize
+            publisher.update(serialize(record))
+            rows.append(Row(n, h=normalize(lines[n], m, n, NOW)['payload_hash']))
+        bounds = {'v1': (3, frozenset({3}))}
+        self.assertEqual(list(bronze_digests(iter(rows), {'v1': m}, bounds, read)), [('v1', 2, publisher.hexdigest(), 0)])
+        tampered = [rows[0], Row(2, h='0' * 64)]
+        self.assertEqual(list(bronze_digests(iter(tampered), {'v1': m}, bounds, read))[0][3], 1)
+        quarantined = [rows[0], Row(2, f=['changed'])]
+        self.assertEqual(list(bronze_digests(iter(quarantined), {'v1': m}, bounds, read))[0][3], 1)
+        self.assertEqual(list(bronze_digests(iter([rows[0], Row(3, h='x')]), {'v1': m}, bounds, read))[0][3], 1)
+        partial = list(bronze_digests(iter(rows[:1]), {'v1': m}, bounds, read))[0]
+        self.assertEqual(partial[1], 1)
+        self.assertNotEqual(partial[2], publisher.hexdigest())
 
 
 class ParityTests(unittest.TestCase):

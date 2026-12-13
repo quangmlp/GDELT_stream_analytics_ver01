@@ -34,7 +34,7 @@ Retain commands, configuration, expected/actual values, hashes, snapshot IDs and
 
 The earlier P01–P09 prototype inventory is consolidated here. C01–C05 cover its basic dependency, object, table, snapshot and persistence cases. Preserve the remaining technical work with its consumer:
 
-- M04/M06: interrupted or unknown table commits, intent/receipt reconciliation, staging-only permissions, competing window owners and stale-token rejection. Follow the [data-flow protocol](../architecture/data_flow.md#writer-ownership-and-fencing); a PostgreSQL lease does not itself fence an Iceberg writer.
+- M04/M06: interrupted or unknown table commits, intent/receipt reconciliation, staging-only permissions, competing window owners and stale-token rejection. Follow the [data-flow protocol](../architecture/data_flow.md#12-legacy-frozen-epoch-path-migration-and-experiments-only); a PostgreSQL lease does not itself fence an Iceberg writer.
 - M06: actual Kafka offsets and remote checkpoint restart/loss. A rate/local-file source alone cannot prove Kafka recovery.
 - M04 maintenance: compaction/expiry must protect active readers, snapshots and repair plans.
 - M07: partial serving export, activation retry/order and disappearing dimensions, using the [recovery experiments](experiment_plan.md#experiment-4--fault-tolerance-and-recovery).

@@ -108,6 +108,23 @@ class FoundationTests(unittest.TestCase):
         for mode in ('driver','prepare','ingestion','serving','probe'):
             self.assertIn({'name':'data','persistentVolumeClaim':{'claimName':'epoch'}},r['jobs'][mode]['spec']['template']['spec']['volumes'])
 
+    def test_scratch_size_is_rendered_from_configuration(self):
+        # M6 2026-12-12: a kubectl patch to 20Gi was reverted to 8Gi by update-image, which re-renders the
+        # StatefulSet; the size must come from the configuration.
+        def scratch(r,kind,name):
+            item=next(x for x in r['foundation']['items'] if x['kind']==kind and x['metadata']['name']==name)
+            return next(v['emptyDir']['sizeLimit'] for v in item['spec']['template']['spec']['volumes'] if v['name']=='scratch')
+        c=configuration();r=render(c)
+        self.assertEqual(scratch(r,'StatefulSet','spark-workers'),'8Gi')
+        c['scratch']={'spark-worker':'20Gi'};validate(c);r=render(c)
+        self.assertEqual(scratch(r,'StatefulSet','spark-workers'),'20Gi')
+        self.assertEqual(scratch(r,'Deployment','spark-master'),'8Gi')
+        self.assertEqual({v['emptyDir']['sizeLimit'] for j in r['jobs'].values()
+                          for v in j['spec']['template']['spec']['volumes'] if v['name']=='scratch'},{'8Gi'})
+        for bad in ({},{'kafka':'20Gi'},{'spark-worker':'20G'},{'spark-worker':'65Gi'},{'spark-worker':20},['20Gi']):
+            c['scratch']=bad
+            with self.assertRaises(ValueError):validate(c)
+
     def test_no_service_link_environment_injection(self):
         # Live GKE Stage A 2026-12-08: the injected SPARK_MASTER_PORT=tcp://IP:7077 (from the
         # spark-master Service) crashed the Standalone master. Docker kits inject no such variables.

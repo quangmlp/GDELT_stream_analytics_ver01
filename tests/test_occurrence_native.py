@@ -56,11 +56,11 @@ def native_case(mode, ROOT):
         result['checks'].append('same-operation retry returns identical native receipts')
        else:
         head,frames=engine.read_head();assert frames['observations'].count()==frames['events'].count()==1
-        assert frames['observations'].first().equality_payload==row['equality_payload'];result['checks'].append('separate-process persisted pinned row read')
+        assert frames['observations'].first().payload_hash==row['payload_hash'];result['checks'].append('separate-process persisted pinned row read')
         apply(row,'consistent-second');assert engine.read_head()[1]['observations'].count()==1
         result['checks'].append('consistent cross-batch occurrence remains one observation')
         f=raw.decode().removesuffix('\n').split('\t');f[53]='VN' if f[53]!='VN' else 'US'
-        changed=normalize('\t'.join(f).encode(),m,1,datetime(2026,11,29,tzinfo=timezone.utc));assert changed['row_id']==row['row_id'] and changed['equality_payload']!=row['equality_payload']
+        changed=normalize('\t'.join(f).encode(),m,1,datetime(2026,11,29,tzinfo=timezone.utc));assert changed['row_id']==row['row_id'] and changed['payload_hash']!=row['payload_hash']
         try:engine.apply('synthetic-batch',spark.createDataFrame([row,changed],SCHEMA),{'kind':'stream'},'same-batch-conflict')
         except ValueError:result['checks'].append('same-batch unequal occurrences rejected before commit')
         else:raise AssertionError('same-batch conflict accepted')
@@ -68,8 +68,8 @@ def native_case(mode, ROOT):
         rejected=False
         try:apply(changed,'conflicting-third')
         except ValueError as e:rejected=True;result['conflict_error']=str(e)
-        _,frames=engine.read_head();persisted=frames['observations'].first().equality_payload
-        result['conflict']={'expected':'reject unequal occurrence payload','rejected':rejected,'persisted_original':persisted==row['equality_payload'],'observations':frames['observations'].count(),'assessment':'VERIFIED' if rejected else 'CONFIRMED DEFECT'}
+        _,frames=engine.read_head();persisted=frames['observations'].first().payload_hash
+        result['conflict']={'expected':'reject unequal occurrence payload','rejected':rejected,'persisted_original':persisted==row['payload_hash'],'observations':frames['observations'].count(),'assessment':'VERIFIED' if rejected else 'CONFIRMED DEFECT'}
         assert rejected, 'Cross-batch conflict was not rejected'
         assert engine.read_head()[0]==previous_head
         assert c.get('operations','conflicting-third') is None

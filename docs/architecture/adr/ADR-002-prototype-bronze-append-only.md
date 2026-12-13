@@ -1,6 +1,9 @@
 # ADR-002: Application append-only Bronze for the coursework prototype
 
-- Status: **Accepted**.
+- Status: **Accepted; superseded for new deployments** by [ADR-005](ADR-005-bronze-on-gcs.md), which was accepted
+  through [ADR-008](ADR-008-continuous-slot-incremental-spark.md) on 2026-12-11.
+  - It still governs legacy SeaweedFS Bronze (attempt 8 and earlier).
+  - SeaweedFS is not part of the B′ target storage. It is retired after GCS Iceberg qualification (ADR-008 A15/A16).
 - Date: 2026-11-21.
 - Decision owner: project owner/user.
 - Approval evidence: the owner explicitly instructed to keep SeaweedFS, generate unique keys, prevent normal pipeline overwrites, and document an application append-only convention rather than storage-enforced immutability. The owner excluded retention, Object Lock, versioning and anti-deletion policies and directed continuation to M04c/M05, with M06 out of scope.

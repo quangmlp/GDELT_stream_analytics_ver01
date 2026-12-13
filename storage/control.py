@@ -6,6 +6,10 @@ from pathlib import Path
 import uuid
 from storage.local import now
 
+# Operation states that no longer block new canonical work. RETIRED: a never-started operation retired on evidence
+# (storage/reconcile.py `retire`); it committed nothing and is kept, not deleted, for audit.
+FINISHED = ('COMPLETE', 'RETIRED')
+
 TABLES = ('sources', 'batches', 'publications', 'operations', 'heads', 'owners', 'dirty', 'selections', 'coverage', 'repairs')
 
 
@@ -46,6 +50,14 @@ class Control:
         self.connection.execute(f'''INSERT INTO m04.{table}(id,payload) VALUES (%s,%s::jsonb)
             ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=now()''',
                                 (key, json.dumps(value, allow_nan=False)))
+
+    def update(self, table, key, value):
+        """Replace an existing row only. Needs UPDATE privilege alone (`put` is an upsert and also needs INSERT)."""
+        self._table(table)
+        changed = self.connection.execute(f'UPDATE m04.{table} SET payload=%s::jsonb, updated_at=now() WHERE id=%s',
+                                          (json.dumps(value, allow_nan=False), key)).rowcount
+        if changed != 1:
+            raise ValueError(f'No existing {table} row {key!r} to update')
 
     def rows(self, table):
         self._table(table)

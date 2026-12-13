@@ -45,6 +45,70 @@ def check_series(frames,expected):
     assert Counter(actual)==Counter(wanted),'Time-series timestamps, labels or values differ'
 
 
+SKIPPED=('window_end','window_start_utc','window_end_exclusive_utc','training_cutoff')
+CLOCKS=('exported_at','accepted_at','status_checked_at')
+
+
+def row_difference(got,want):
+    """None when a Grafana row matches the reader row, else (field, got, want).
+
+    Checks every scalar analytical value, rank, dimension and status label. Source
+    arrays/time formatting are presentation conversions, tested by SQL row parity
+    upstream and by the browser labels separately.
+    """
+    for key,value in want.items():
+        if isinstance(value,(list,dict)) or key in SKIPPED:continue
+        if isinstance(value,str) and key in CLOCKS:continue
+        if key not in got:return key,'<missing>',value
+        if key=='status_age_seconds':
+            if not abs(got[key]-value)<=2:return key,got[key],value  # Sequential wall-clock observations.
+            continue
+        if not got[key]==value:return key,got[key],value
+    return None
+
+
+def has_order_contract(sql):
+    """True when the outermost query has ORDER BY (outside parentheses and quoted literals)."""
+    depth,quote,i=0,None,0
+    while i<len(sql):
+        ch=sql[i]
+        if quote:
+            if ch=='\\':i+=1
+            elif ch==quote:quote=None
+        elif ch in '\'"`':quote=ch
+        elif ch=='(':depth+=1
+        elif ch==')':depth-=1
+        elif depth==0 and re.match(r'ORDER\s+BY\b',sql[i:],re.I) and (i==0 or not (sql[i-1].isalnum() or sql[i-1]=='_')):
+            return True
+        i+=1
+    return False
+
+
+def check_rows(title,actual,expected,ordered):
+    """Rows must match one-to-one. Without an ORDER BY contract the row order is undefined, so rows are
+    matched as a bag: order is ignored but multiplicity is preserved, with the same per-field rules."""
+    assert len(actual)==len(expected),title
+    if ordered:
+        for got,want in zip(actual,expected):
+            difference=row_difference(got,want)
+            assert difference is None,(title,*difference)
+        return
+    exact=[[k for k,v in want.items() if not (isinstance(v,(list,dict)) or k in SKIPPED or k=='status_age_seconds'
+            or (isinstance(v,str) and k in CLOCKS))] for want in expected]
+    keys=[k for k in exact[0] if all(k in e for e in exact)] if exact else []
+    def signature(row):
+        try:
+            value=tuple(row[k] for k in keys);hash(value);return value
+        except (KeyError,TypeError):return None  # cannot equal any reader row signature
+    buckets={}
+    for index,got in enumerate(actual):buckets.setdefault(signature(got),[]).append(index)
+    for want in expected:
+        candidates=buckets.get(signature(want),[])
+        match=next((n for n,index in enumerate(candidates) if row_difference(actual[index],want) is None),None)
+        assert match is not None,(title,'unmatched reader row',want)
+        candidates.pop(match)
+
+
 def check_filter(frames,baseline,key,selected):
     expected=[row for row in baseline if row[key]==selected]
     assert Counter(map(encoded,frame_rows(frames)))==Counter(map(encoded,expected)), 'Filter result differs from selected subset'
@@ -100,19 +164,7 @@ def run(scope,publication,endpoint,expect_ranked=True):
             continue
         actual=frame_rows(frames)
         base_rows[panel['id']]=actual
-        assert len(actual)==len(expected_rows),panel['title']
-        # Check every scalar analytical value, rank, dimension and status label.
-        # Source arrays/time formatting are presentation conversions, tested by SQL
-        # row parity upstream and by the browser labels separately.
-        for got,want in zip(actual,expected_rows):
-            for key,value in want.items():
-                if isinstance(value,(list,dict)) or key in ('window_end','window_start_utc','window_end_exclusive_utc','training_cutoff'):
-                    continue
-                if isinstance(value,str) and key in ('exported_at','accepted_at','status_checked_at'):continue
-                if key=='status_age_seconds':
-                    assert abs(got[key]-value)<=2  # Sequential wall-clock observations.
-                    continue
-                assert got[key]==value,(panel['title'],key,got[key],value)
+        check_rows(panel['title'],actual,expected_rows,has_order_contract(panel['targets'][0]['rawSql']))
     if expect_ranked:assert checks[1]['rows']>0,'Positive fixture must display a ranked theme'
     else:
         for index in (3,5,7,10):assert checks[index]['rows']>0,'Real three-dataset sample must populate '+checks[index]['title']

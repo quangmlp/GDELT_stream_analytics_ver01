@@ -52,8 +52,17 @@ def manifest_entry(line: str) -> Source:
     return Source(dataset, "translingual" if translation else "main", slot,
                   url.rsplit("/", 1)[1], url.replace("http://", "https://", 1), int(size), md5.lower())
 
-def discover(root, client, start, end, datasets=DATASETS, feeds=FEEDS):
-    """Snapshot official master lists, returning expected slots including gaps."""
+def _read_lines(path):
+    with open(path, encoding="utf-8") as stream:
+        yield from stream
+
+
+def discover(root, client, start, end, datasets=DATASETS, feeds=FEEDS, index_cache=None):
+    """Snapshot official master lists, returning expected slots including gaps.
+
+    With `index_cache` (C1), each list comes from the verified incremental cache and the run keeps a
+    `<feed>-index.json` provenance record instead of a full per-run copy.
+    """
     if start.tzinfo is None or end.tzinfo is None or start >= end:
         raise ValueError("Expected increasing timezone-aware range")
     start, end = start.astimezone(timezone.utc), end.astimezone(timezone.utc)
@@ -64,7 +73,13 @@ def discover(root, client, start, end, datasets=DATASETS, feeds=FEEDS):
     for feed in feeds:
         url = BASE + ("masterfilelist-translation.txt" if feed == "translingual" else "masterfilelist.txt")
         directory_entries = 0
-        for line_number, line in enumerate(client.lines(url, root / f"{feed}-index.txt"), 1):
+        if index_cache is not None:
+            path, provenance = index_cache.fetch(url)
+            (root / f"{feed}-index.json").write_text(json.dumps(provenance, sort_keys=True))
+            lines = _read_lines(path)
+        else:
+            lines = client.lines(url, root / f"{feed}-index.txt")
+        for line_number, line in enumerate(lines, 1):
             if not line.strip():
                 continue
             # Real master lists contain bare directory URLs without file metadata.

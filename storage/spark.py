@@ -1,24 +1,54 @@
 """Pinned Spark/Iceberg session and real per-write snapshot metadata bridge."""
+import hashlib
 import os
 import sys
 from pathlib import Path
-from storage.config import PACKAGES, check_python, check_java_home, check_jvm
+from storage.config import GCP_BUNDLE_SHA256, PACKAGES, check_python, check_java_home, check_jvm
+
+
+def gcs_options(settings):
+    """B′ (X1): Iceberg GCSFileIO with Application Default Credentials (Workload Identity); no key material."""
+    if not settings.gcs_project:
+        raise ValueError('M04_GCS_PROJECT is required for a gs:// warehouse')
+    return {'spark.sql.catalog.lake.io-impl': 'org.apache.iceberg.gcp.gcs.GCSFileIO',
+            'spark.sql.catalog.lake.gcs.project-id': settings.gcs_project}
+
+
+def gcp_bundle():
+    """The pinned iceberg-gcp-bundle file, for spark.jars (F5: never spark.jars.packages, which reaches sys.path)."""
+    path = Path(os.environ.get('M04_GCP_BUNDLE_JAR', ''))
+    if not path.name or not path.is_file():
+        raise ValueError('M04_GCP_BUNDLE_JAR must name the pinned iceberg-gcp-bundle JAR for a gs:// warehouse')
+    sha = hashlib.sha256()
+    with path.open('rb') as handle:
+        for block in iter(lambda: handle.read(1 << 20), b''):
+            sha.update(block)
+    if sha.hexdigest() != GCP_BUNDLE_SHA256:
+        raise ValueError('M04_GCP_BUNDLE_JAR does not match the pinned iceberg-gcp-bundle checksum')
+    return str(path.resolve())
 
 
 def session(settings, *, extra_packages=(), options=None):
     check_python()
     check_java_home()
+    if settings.warehouse.startswith('gs://'):
+        return _session(settings, None, None, extra_packages, {**gcs_options(settings), **(options or {})},
+                        jars=(gcp_bundle(),))
     access = os.environ.get('M04_OWNER_ACCESS_KEY')
     secret = os.environ.get('M04_OWNER_SECRET_KEY')
     if not access or not secret:
         raise ValueError('M04_OWNER_ACCESS_KEY and M04_OWNER_SECRET_KEY are required for canonical Iceberg FileIO')
+    return _session(settings, access, secret, extra_packages, options)
+
+
+def _session(settings, access, secret, extra_packages, options, jars=()):
     from pyspark.sql import SparkSession
     bridge = os.environ.get('M04_COMMIT_JAR')
     if not bridge or not Path(bridge).is_file():
         raise ValueError('Build/set M04_COMMIT_JAR as documented; SQL metadata bridge is mandatory')
     builder = (SparkSession.builder.appName('gdelt-m04').master(settings.master)
                .config('spark.jars.packages', ','.join((*PACKAGES, *extra_packages)))
-               .config('spark.jars', str(Path(bridge).resolve()))
+               .config('spark.jars', ','.join((str(Path(bridge).resolve()), *jars)))
                .config('spark.pyspark.driver.python', sys.executable)
                # Python RDDs take their launcher from the environment, not SparkConf.
                .config('spark.pyspark.python', os.environ.setdefault('PYSPARK_PYTHON', sys.executable))
@@ -35,8 +65,9 @@ def session(settings, *, extra_packages=(), options=None):
                .config('spark.sql.catalog.lake.uri', settings.catalog_uri)
                .config('spark.sql.catalog.lake.jdbc.user', settings.catalog_user)
                .config('spark.sql.catalog.lake.jdbc.password', settings.catalog_password)
-               .config('spark.sql.catalog.lake.warehouse', settings.warehouse)
-               .config('spark.sql.catalog.lake.io-impl', 'org.apache.iceberg.aws.s3.S3FileIO')
+               .config('spark.sql.catalog.lake.warehouse', settings.warehouse))
+    if access is not None:
+        builder = (builder.config('spark.sql.catalog.lake.io-impl', 'org.apache.iceberg.aws.s3.S3FileIO')
                .config('spark.sql.catalog.lake.s3.access-key-id', access)
                .config('spark.sql.catalog.lake.s3.secret-access-key', secret)
                .config('spark.executorEnv.M04_OWNER_ACCESS_KEY', access)
@@ -45,7 +76,7 @@ def session(settings, *, extra_packages=(), options=None):
                .config('spark.sql.catalog.lake.s3.path-style-access', 'true')
                .config('spark.sql.catalog.lake.client.region', settings.region))
     token = os.environ.get('M04_OWNER_SESSION_TOKEN')
-    if token:
+    if token and access is not None:
         builder = (builder.config('spark.sql.catalog.lake.s3.session-token', token)
                    .config('spark.executorEnv.M04_OWNER_SESSION_TOKEN', token))
     for key, value in (options or {}).items():

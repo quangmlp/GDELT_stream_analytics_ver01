@@ -1,5 +1,7 @@
 # D01 — Kubernetes deployment and frozen-epoch operations design
 
+> **Architecture status (2026-12-11).** The frozen-epoch operating model in this design (§4, successive frozen epochs; Gold and serving cutover) is **superseded as the live processing model** by [ADR-008](adr/ADR-008-continuous-slot-incremental-spark.md). It remains in use for the legacy attempt-9 deployment, migration and experiments only. The Spark Standalone on Kubernetes topology, security and network boundaries remain relevant. SeaweedFS is not target storage under ADR-008. The target architecture is in the [architecture baseline](recommended_architecture.md).
+
 Status: **Proposed; ready for owner review**, 2026-12-04. D01 authorizes design,
 not adoption, packaging, provisioning, deployment or experiments. Decision record:
 [ADR-003](adr/ADR-003-frozen-epoch-kubernetes-deployment.md). Program:

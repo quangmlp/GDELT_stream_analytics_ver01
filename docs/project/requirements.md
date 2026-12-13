@@ -35,7 +35,7 @@ Architecture discovery and approval are complete under [ADR-001](../architecture
 
 Local Ubuntu is an initial development environment, not the final distributed-system evidence. Preserve configurable storage URIs, endpoints, checkpoints and resource limits. Hardware and deployment availability remain as recorded in [project context](project_context.md).
 
-No hard numeric latency, throughput, availability or query-time SLO was supplied. Candidate targets in the [experiment plan](../planning/experiment_plan.md) are hypotheses for review. GDELT's upstream publication cadence limits achievable news freshness independently of processing speed.
+No hard numeric latency, throughput, availability or query-time SLO was supplied. The project-level objective of source-ready-to-dashboard p95 ≤ 120 s ([ADR-008](../architecture/adr/ADR-008-continuous-slot-incremental-spark.md) A19) is the team's own target, not a coursework requirement, and it is not yet demonstrated. Candidate targets in the [experiment plan](../planning/experiment_plan.md) are hypotheses for review. GDELT's upstream publication cadence limits achievable news freshness independently of processing speed.
 
 The 20–100 GB figure is a recommended target, not permission to inflate volume through replication or duplicate replay. Report compressed input, expanded input, normalized physical bytes, logical record counts and replication overhead separately. Select the final interval after profiling and resource review.
 

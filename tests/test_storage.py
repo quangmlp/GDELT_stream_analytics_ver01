@@ -36,6 +36,11 @@ class MemoryControl:
     def put(self, table, key, value):
         self.tables.setdefault(table, {})[key] = copy.deepcopy(value)
 
+    def update(self, table, key, value):
+        if key not in self.tables.get(table, {}):
+            raise ValueError('No existing row to update')
+        self.put(table, key, value)
+
     def rows(self, table):
         return copy.deepcopy(list(self.tables.get(table, {}).values()))
 

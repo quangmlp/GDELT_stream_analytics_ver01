@@ -1,6 +1,6 @@
 # Processing semantics, failure and recovery audit
 
-Audit date: 2026-11-29. Authority: [writer protocol](../architecture/data_flow.md#writer-ownership-and-fencing),
+Audit date: 2026-11-29. Authority: [writer protocol](../architecture/data_flow.md#12-legacy-frozen-epoch-path-migration-and-experiments-only),
 [storage recovery](../../storage/docs/recovery-and-consistency.md),
 [Phase 3 guide](../modules/phase3.md), [Phase 4 guide](../modules/phase4.md).
 **Fresh** below means executed in this audit; **retained** means inspected prior

@@ -575,11 +575,11 @@ The earlier dated "Stage A stays OPEN" notes are kept as history.
 | B2 Execute existing pipeline | CLOUD VERIFIED (attempt 8; canonical facts confirmed by B3); owner acceptance pending | Driver Job (existing M06) plus executor-placement evidence | Canonical M06 path: earlier local E2E and real-slot evidence; placement reader validated on real Spark JSON in the Spark kit | Completed driver; all sources complete; executors on two distinct nodes |
 | B3 Independent correctness and publication | CLOUD VERIFIED (ADR-004 reference PASS; actuals equal pre-execution expectations); owner acceptance pending | `reference` Job (ADR-004 D3 bounded reference, `processing.batch.reference`), M07 `serving` Job, verify Job reader digests | Reference/M07 local evidence; Job ordering and access tests | Reference PASS and verified publication in the cluster |
 | B4 Grafana and repeated read/retry | CLOUD VERIFIED (verify PASS; owner browser check PASS; retry UNCHANGED; live staging fault test PASS); owner acceptance pending | Verify Job (Grafana API panels via verifier account), `verify -- retry` comparison | M07 partial-staging/resume fixtures (`serving/tests/test_publication.py`); retry-comparison tests | Deployed Grafana panels, browser check via port-forward, retry UNCHANGED |
-| C1 Supervised acquisition | NOT STARTED | — | — | Note: the deployment `ingestion` Job's `incremental`/`replay` publish directly to the topics, outside Bronze/B1; do not use them for Stage B (B1 exclusivity would fail closed) |
-| C2 Frozen planner/admission | NOT STARTED | B1 is single-slot only | — | — |
-| C3 Successor continuity qualification | NOT STARTED | — | — | — |
-| C4 Serialized completion/publication | NOT STARTED | Epoch-volume Job serialization exists for one epoch only | — | — |
-| C5 Deployment-aware recovery | NOT STARTED | `recovery-assessment` only (manual fencing); `recover-fixture` is not cloud recovery | — | — |
+| C1 Supervised acquisition | IMPLEMENTED; live window verified (conflict path local-only); see [Stage C record](../verification/stage_c_operational.md#c1--supervised-acquisition) | `deployment/supervisor.py`, `ingestion -- supervise`; prerequisite `update-image` (ADR-003 amendment 1) | `tests/test_supervisor.py`, `tests/test_deployment_update.py` | Note: the deployment `ingestion` Job's `incremental`/`replay` publish directly to the topics, outside Bronze/B1; do not use them for Stage B (B1 exclusivity would fail closed) |
+| C2 Frozen planner/admission | IMPLEMENTED; live two-epoch admission and refusals; see [Stage C record](../verification/stage_c_operational.md#stage-c-acceptance-matrix-proposed-owner-decision) | B1 is single-slot only | — | — |
+| C3 Successor continuity qualification | LIVE-QUALIFIED (two cumulative epochs; disputes count-level only); see [Stage C record](../verification/stage_c_operational.md#stage-c-acceptance-matrix-proposed-owner-decision) | — | — | — |
+| C4 Serialized completion/publication | IMPLEMENTED; live gate, retry and cutover 1 → 2; see [Stage C record](../verification/stage_c_operational.md#stage-c-acceptance-matrix-proposed-owner-decision) | Epoch-volume Job serialization exists for one epoch only | — | — |
+| C5 Deployment-aware recovery | IMPLEMENTED; live hung-driver recovery and same-binding retry (H2 local-only); see [Stage C record](../verification/stage_c_operational.md#stage-c-acceptance-matrix-proposed-owner-decision) | `recovery-assessment` only (manual fencing); `recover-fixture` is not cloud recovery | — | — |
 | D1 Progress/health evidence | NOT STARTED | Groundwork: run records, batch evidence, `collect` | — | — |
 | D2 Resource and storage observation | NOT STARTED | — | — | — |
 | D3 Backup/restore | NOT STARTED | — | — | — |
@@ -645,3 +645,31 @@ They are written with the implementation, red before green.
    flagged).
 7. Run B4 (Grafana, retry) as already defined.
 
+
+## 10. Attempt 9 (C1 GCS Bronze + C3 + C4) — status 2026-12-10
+
+Attempt 9 (`gdelt-a9-01`) runs image `sha256:95a1ca1c…` (revision `b86dd21`, artifact `ed2d3faa…`): Bronze in GCS
+through Workload Identity (ADR-005, still Proposed) and Silver/Gold Iceberg on SeaweedFS. Steps P1–P10 of the
+[attempt-9 plan](../operations/attempt9_deployment_plan.md) are complete; evidence is in the
+[hardening log](../verification/stage_c_hardening_log.md).
+
+- **P10 canary** (slot `20261207120000`): GCS Bronze, Kafka exclusivity, B2, Iceberg, B3 and B4 passed. The values
+  equal the pre-execution expectations and attempt 8's B1 run 5.
+- **Attempt 8** is preserved, scaled to zero, with all volumes and publications intact.
+- **Not yet qualified on attempt 9:**
+  - supervised acquisition (C1 index cache and prune);
+  - planner domain epochs with C3 batching;
+  - successor continuity;
+  - C5 node loss (H2);
+  - continuous operation (P11 / soak).
+
+- **P11** (2026-12-10, bounded, 9 slots, two cumulative epochs): supervised acquisition with the index cache (206 appends,
+  674 bytes) and landing prune; C3 batching exercised (49,996 + 5,821); predecessor binding; both references PASS
+  (batch = stream Gold); both epochs COMPLETE. **Stopped** at the epoch-2 serving retry: `completion.published()` refuses a
+  COMPLETE epoch (defect; owner decision on the fix). See the hardening log.
+- **R1 / R2** (2026-12-10): the COMPLETE-epoch serving-retry fix is live (pass with qualification: M07 physically re-inserts
+  rows on retry). Option A (one Gold per frozen epoch) is live in domain `cdayb` through the scoped artifact transition:
+  Gold and Silver equal P11, both references 6/6, epoch-2 Gold 189.6 s → 100.9 s, P10/P11 state unchanged.
+- **Continuous-operation readiness: not accepted** (no sustained soak).
+
+Nothing here is marked ACCEPTED; acceptance is the owner's decision.

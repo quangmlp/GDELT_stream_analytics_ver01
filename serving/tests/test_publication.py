@@ -47,6 +47,7 @@ class ClickHouseFixture:
                ('pub' not in params or r['publication_id']==params['pub']) and
                ('seq' not in params or r['sequence']==params['seq'])]
         return list({encoded(r):deepcopy(r) for r in found}.values())
+    def stream(self,sql,params):yield from self.query(sql,params)
 
 
 class PublicationTests(unittest.TestCase):

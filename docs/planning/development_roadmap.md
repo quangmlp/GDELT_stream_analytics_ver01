@@ -1,5 +1,7 @@
 # Development roadmap
 
+> **Current direction (2026-12-11).** The accepted target is B′ ([ADR-008](../architecture/adr/ADR-008-continuous-slot-incremental-spark.md)). Its staged migration from frozen epochs is in [B′ migration plan](#b-migration-plan) at the end of this document. The phase records below are history.
+
 **Phase 0: completed. Phase 1: download, validation, Kafka publication and historical replay implemented; validation evidence is recorded by the tests and retained run reports.** Candidate A is the accepted working baseline under [ADR-001](../architecture/adr/ADR-001-spark-hybrid-baseline.md). The owner's transition instruction supersedes the former Phase 0 exit/approval plan.
 
 ## Phase 1 — small local ingestion and parser modules
@@ -87,3 +89,28 @@ still computes all three widths. Real historical coverage, volume and pacing lev
 require profiling before selection. Preserve the [legacy fault/recovery protocol](experiment_plan.md#experiment-4--fault-tolerance-and-recovery):
 the [coursework statement](../../problem.md) requires it and the replay-to-dashboard
 emerging-event demonstration independently of the additional E04 volume experiment.
+
+## B′ migration plan
+
+The plan is accepted with [ADR-008](../architecture/adr/ADR-008-continuous-slot-incremental-spark.md). It is staged,
+with no big-bang rewrite.
+- The legacy frozen-epoch path stays runnable until M7 passes.
+- New tables use new namespaces, and serving uses new ClickHouse objects.
+- Each step's rollback is to stop using it; the legacy path is untouched.
+
+| Step | Objective | Content | Acceptance gate |
+| --- | --- | --- | --- |
+| M0 | Contracts | ADR-008 and ADR-007 `m05-v2` accepted; documentation consolidated | Done (documentation, 2026-12-11) |
+| M1 | Analytical core against existing Silver | (1) `m05-v2` in `Gold.compute` and `coverage_rows` (oracle); (2) sparse baselines and bursts plus the densifier; (3) `occ` / `evidence` / cells with the gap algorithm; (4) endpoint assembler (`m05-v3`) | R1 (including the P11 replay), R2 property tests, R3, and R5 on stored livea/q1 Silver ([window computation §10](../architecture/window_computation.md#10-required-tests)) |
+| M2 | Storage qualification | Iceberg on GCS (`GCSFileIO`, Spark Workload Identity, separate lake bucket) in a scratch namespace | Create, append, merge-on-read, delete files, compaction and expiry work. Commit-latency percentiles recorded. Persistent-checkpoint test |
+| M3 | Ingest and markers | `lastupdate*` polling, `masterfilelist` gap recovery, slot ledger, completion markers, Kafka retention/segment/compression settings | 24 h of markers consistent with Bronze; restart and duplicate tests |
+| M4 | Continuous Silver | Long-running streaming application; locator partitioning; dedup append; key-scoped canonical with merge-on-read; stage markers | Equivalence with full `canonical_sql`; crash and replay at each commit boundary; measured scan and rewrite amplification |
+| M5 | Serving `m05-v3` | ClickHouse revisions, evidence, releases, released views; drill-down panel; off-path clean-up | R4; publication and query measurements; bytes per day (sets retention and PVC sizing) |
+| M6 | Bootstrap and handoff | Historical batch over `[W − 28 d, W)` from Bronze; handoff per [data flow §6](../architecture/data_flow.md#6-historical-bootstrap-and-live-handoff) | Ledger shows every slot `< W` committed or missing; first RANKED rows where data permit; reconciliation passes |
+| M7 | Qualification and cutover | [B′ protocol](experiment_plan.md#b-latency-and-qualification-protocol): ≥ 96 live slots, recovery and isolation tests | SLO measured and reported (pass or fail); zero invariant violations. After a pass: legacy epochs leave the live path; SeaweedFS is retired after migration (A16) |
+
+**Ordering.** M1 has no infrastructure dependency and comes first. M2 must pass before M4 runs continuously on GCS.
+M3 can run in parallel with M1.
+
+**Conditional infrastructure.** An additional node pool is approved only with measured contention. Kafka and
+ClickHouse PVC resizing depends on the M3 and M5 measurements.

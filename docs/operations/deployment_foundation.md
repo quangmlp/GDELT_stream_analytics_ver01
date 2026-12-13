@@ -133,7 +133,7 @@ WaitForFirstConsumer`, `allowVolumeExpansion: true`. Data PVCs total **80 GiB**:
 
 | Component | PVC | Disk type | Access | Retain | Sizing basis |
 |---|---:|---|---|---|---|
-| seaweedfs (Bronze archives, Iceberg data/metadata, staging) | 30Gi | pd-balanced (recommended) | RWO | Retain | Six-archive slot ≈ 12 MB ZIP; Silver/Gold and Iceberg snapshots are MB-scale; room for repeated epochs |
+| seaweedfs (Bronze archives, Iceberg data/metadata, staging) | 30Gi | pd-balanced (recommended) | RWO | Retain | Six-archive slot ≈ 12 MB ZIP; Silver/Gold and Iceberg snapshots were estimated MB-scale; **measured on attempt 8 (2026-12-10): Iceberg 2.54 GB for 36 sources**, see attempt-9 plan §3.6 |
 | postgres (control + Iceberg JDBC catalog) | 10Gi | same | RWO | Retain | Small metadata; 10 GiB is the practical PD minimum |
 | kafka (log, 720 h retention) | 10Gi | same | RWO | Retain | 8,559 records per epoch, a few MB |
 | clickhouse (serving data and logs) | 10Gi | same | RWO | Retain | About 100k serving rows locally |
@@ -640,7 +640,8 @@ completion gates; cloud evidence must be newly generated.
   historical --start START_UTC --end END_UTC
 # After completion: register local landing bytes using existing Bronze checks.
 .venv/bin/python -m deployment --config /PRIVATE/cloud.json prepare --execute -- promote
-# Archive and manually retire each completed fixed-name Job before its next use.
+# Archive (collect) and manually retire each completed fixed-name Job before ITS OWN next use only;
+# never retire gdelt-driver while a later Job of the same epoch still needs it as a prerequisite.
 # B1: select the real slot, freeze, publish to the PROVISIONED topics, emit the contract.
 .venv/bin/python -m deployment --config /PRIVATE/cloud.json prepare --execute -- \
   real-slot --slot 20261106001500
@@ -652,7 +653,10 @@ completion gates; cloud evidence must be newly generated.
 .venv/bin/python -m deployment --config /PRIVATE/cloud.json probe --execute
 # Wait for probe completion; preserve /work/worker-probe.json and actual pod/node mapping.
 .venv/bin/python -m deployment --config /PRIVATE/cloud.json driver --execute
-# B3: independent reference rebuild, only after gdelt-driver SUCCEEDED (retire the driver Job first):
+# B3: independent reference rebuild, only after gdelt-driver SUCCEEDED.
+# RETAIN the succeeded gdelt-driver Job (do not delete it) until reference, serving and verify (incl. retry)
+# have succeeded and their evidence is collected: those Jobs check the live gdelt-driver Job object.
+# Deleting it early forces a driver rerun (incident 2026-12-10, attempt-9 P10; see the hardening log).
 .venv/bin/python -m deployment --config /PRIVATE/cloud.json reference --execute
 # Only after M06 Job completion and independent completion/Gold inspection:
 .venv/bin/python -m deployment --config /PRIVATE/cloud.json serving --execute -- publish

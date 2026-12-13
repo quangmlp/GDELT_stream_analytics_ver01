@@ -1,0 +1,341 @@
+{
+  "apt_snapshot": "20261203T000000Z",
+  "assessment": "QUALIFIED WITH LIMITATIONS",
+  "base_image": "ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c",
+  "bridge_sha256": "ccf38a253097d8e191d7ecbc55f9ee86a44f3d70ab1ebe09827c8d8ef1726314",
+  "build_manifest_sha256": "f60e3160fd0b0cc70c08d24f72171f08a0f9a3a37c9d903e94e90dddb7c8dc50",
+  "ca_bootstrap": {
+    "filename": "pool/main/c/ca-certificates/ca-certificates_20260223_all.deb",
+    "index_sha256": "ed9ac41cb263efaecc5a06a0742dc56570e2fb5ff94c4f2e4b2fbdcddd73cf24",
+    "index_url": "https://archive.ubuntu.com/ubuntu/dists/resolute/main/binary-amd64/Packages.xz",
+    "package": "ca-certificates",
+    "sha256": "f7025ab9b24cd73215510931037b02d6960d89584d0d00afba81851abdbe6ef1",
+    "signature_verification": "gpgv: Ubuntu Archive Automatic Signing Key (2018)",
+    "signed_release_sha256": "45f95ce276cdba3e41870516a130e03c58b8b7a79e9546b0efe9e526d255740c",
+    "source_url": "https://snapshot.ubuntu.com/ubuntu/20261203T000000Z/pool/main/c/ca-certificates/ca-certificates_20260223_all.deb",
+    "version": "20260223"
+  },
+  "connector_jars": [
+    {
+      "coordinate": "com.google.code.findbugs:jsr305:3.0.0",
+      "sha256": "bec0b24dcb23f9670172724826584802b80ae6cbdaba03bdebdef9327b962f6a",
+      "source_url": "https://repo.maven.apache.org/maven2/com/google/code/findbugs/jsr305/3.0.0/jsr305-3.0.0.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.apache.commons:commons-pool2:2.12.1",
+      "sha256": "5273c8bc8c0dca2211175c0d27efbd7228efae99689aac001a8e1ef8e872e9ef",
+      "source_url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-pool2/2.12.1/commons-pool2-2.12.1.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.apache.hadoop:hadoop-client-api:3.4.2",
+      "sha256": "607c0299f4df33013bd0a0f37c8cf255c635bbaddd247b8fec68c210cc17d19f",
+      "source_url": "https://repo.maven.apache.org/maven2/org/apache/hadoop/hadoop-client-api/3.4.2/hadoop-client-api-3.4.2.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.apache.hadoop:hadoop-client-runtime:3.4.2",
+      "sha256": "18d071c7f72f8a946677b398a57af9c7afa2dd41a81023c310f99373fec200b3",
+      "source_url": "https://repo.maven.apache.org/maven2/org/apache/hadoop/hadoop-client-runtime/3.4.2/hadoop-client-runtime-3.4.2.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.apache.iceberg:iceberg-aws-bundle:1.12.0",
+      "sha256": "dd7e49ffa4ac9b215bed846581991259e3aec9bb2fa08d6cec029c46cd66d957",
+      "source_url": "https://repo.maven.apache.org/maven2/org/apache/iceberg/iceberg-aws-bundle/1.12.0/iceberg-aws-bundle-1.12.0.jar",
+      "verification": "upstream-sha256"
+    },
+    {
+      "coordinate": "org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0",
+      "sha256": "3123c3798af642dd537230923548e013ef41cc28b6626e5225808cf5670a0f82",
+      "source_url": "https://repo.maven.apache.org/maven2/org/apache/iceberg/iceberg-spark-runtime-4.1_2.13/1.12.0/iceberg-spark-runtime-4.1_2.13-1.12.0.jar",
+      "verification": "upstream-sha256"
+    },
+    {
+      "coordinate": "org.apache.kafka:kafka-clients:3.9.1",
+      "sha256": "7568b998572d256f0b7bc0afdc1b7a2588b8b08415c62ce314c864a6851ae9d9",
+      "source_url": "https://repo.maven.apache.org/maven2/org/apache/kafka/kafka-clients/3.9.1/kafka-clients-3.9.1.jar",
+      "verification": "upstream-sha256"
+    },
+    {
+      "coordinate": "org.apache.spark:spark-sql-kafka-0-10_2.13:4.1.3",
+      "sha256": "cb31ffd9c8f5527dba061db8af671d295562092e4f3f5ff42fc249fab8a8fde6",
+      "source_url": "https://repo.maven.apache.org/maven2/org/apache/spark/spark-sql-kafka-0-10_2.13/4.1.3/spark-sql-kafka-0-10_2.13-4.1.3.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.apache.spark:spark-token-provider-kafka-0-10_2.13:4.1.3",
+      "sha256": "0535a111d7d11b2859c0a0548d5c8d172c6925f9b8d041d0f0dd38ddc5a3497c",
+      "source_url": "https://repo.maven.apache.org/maven2/org/apache/spark/spark-token-provider-kafka-0-10_2.13/4.1.3/spark-token-provider-kafka-0-10_2.13-4.1.3.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.checkerframework:checker-qual:3.49.5",
+      "sha256": "508c83c62c344f6f7ee28f47b88a8797d6116d043bfd1ca0576c828dd1df2880",
+      "source_url": "https://repo.maven.apache.org/maven2/org/checkerframework/checker-qual/3.49.5/checker-qual-3.49.5.jar",
+      "verification": "upstream-sha256"
+    },
+    {
+      "coordinate": "org.lz4:lz4-java:1.8.0",
+      "sha256": "d74a3334fb35195009b338a951f918203d6bbca3d1d359033dc33edd1cadc9ef",
+      "source_url": "https://repo.maven.apache.org/maven2/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.postgresql:postgresql:42.7.8",
+      "sha256": "2a32a9dcbc42d67a50ad3a0de5efd102c8d2be46720045f2cbd6689f160ab7c7",
+      "source_url": "https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.8/postgresql-42.7.8.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.scala-lang.modules:scala-parallel-collections_2.13:1.2.0",
+      "sha256": "4eae6e68cf44e9f709970355590ae981883edf6484608d747376a56cbb285432",
+      "source_url": "https://repo.maven.apache.org/maven2/org/scala-lang/modules/scala-parallel-collections_2.13/1.2.0/scala-parallel-collections_2.13-1.2.0.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.slf4j:slf4j-api:2.0.17",
+      "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832",
+      "source_url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+      "verification": "upstream-byte-stream-sha256"
+    },
+    {
+      "coordinate": "org.xerial.snappy:snappy-java:1.1.10.8",
+      "sha256": "50485d06037fea3d6e40c968386feeca6338cc9872e25549593ff3eb352cefcc",
+      "source_url": "https://repo.maven.apache.org/maven2/org/xerial/snappy/snappy-java/1.1.10.8/snappy-java-1.1.10.8.jar",
+      "verification": "upstream-byte-stream-sha256"
+    }
+  ],
+  "date": "2026-12-04",
+  "downloaded_wheels": [
+    {
+      "filename": "boto3-1.40.61-py3-none-any.whl",
+      "metadata_sha256": "f96a3a2f907f35e34364c3a86e59961f5dc367e73a97d83acd3b95844157dcfe",
+      "metadata_url": "https://pypi.org/pypi/boto3/1.40.61/json",
+      "project": "boto3",
+      "purpose": "runtime",
+      "sha256": "6b9c57b2a922b5d8c17766e29ed792586a818098efe84def27c8f582b33f898c",
+      "source_url": "https://files.pythonhosted.org/packages/61/24/3bf865b07d15fea85b63504856e137029b6acbc73762496064219cdb265d/boto3-1.40.61-py3-none-any.whl",
+      "version": "1.40.61"
+    },
+    {
+      "filename": "botocore-1.40.61-py3-none-any.whl",
+      "metadata_sha256": "7d3f1f471003c1470b0343eba17cafecfaf371f0371c35620fcc319db753455e",
+      "metadata_url": "https://pypi.org/pypi/botocore/1.40.61/json",
+      "project": "botocore",
+      "purpose": "runtime",
+      "sha256": "17ebae412692fd4824f99cde0f08d50126dc97954008e5ba2b522eb049238aa7",
+      "source_url": "https://files.pythonhosted.org/packages/38/c5/f6ce561004db45f0b847c2cd9b19c67c6bf348a82018a48cb718be6b58b0/botocore-1.40.61-py3-none-any.whl",
+      "version": "1.40.61"
+    },
+    {
+      "filename": "confluent_kafka-2.16.1-cp314-cp314-manylinux_2_28_x86_64.whl",
+      "metadata_sha256": "d32ec993174f9f4758500f65b1fcf6ad4bddbcbb923707135d67b33e4027dc27",
+      "metadata_url": "https://pypi.org/pypi/confluent-kafka/2.16.1/json",
+      "project": "confluent-kafka",
+      "purpose": "runtime",
+      "sha256": "e64a9a6c8b1d19cd7df418cacc0bbcd8491664ea5840b3e402e450031ff5ede7",
+      "source_url": "https://files.pythonhosted.org/packages/bd/11/6a490e1552705ebddd55fb14e95fc5f423e8d53bfe19f82c8b0ed09d210d/confluent_kafka-2.16.1-cp314-cp314-manylinux_2_28_x86_64.whl",
+      "version": "2.16.1"
+    },
+    {
+      "filename": "jmespath-1.0.1-py3-none-any.whl",
+      "metadata_sha256": "3a0f0864c492e72b68378acc7820dda906866ec2a719cf198a52edbb56c599df",
+      "metadata_url": "https://pypi.org/pypi/jmespath/1.0.1/json",
+      "project": "jmespath",
+      "purpose": "runtime",
+      "sha256": "02e2e4cc71b5bcab88332eebf907519190dd9e6e82107fa7f83b1003a6252980",
+      "source_url": "https://files.pythonhosted.org/packages/31/b4/b9b800c45527aadd64d5b442f9b932b00648617eb5d63d2c7a6587b7cafc/jmespath-1.0.1-py3-none-any.whl",
+      "version": "1.0.1"
+    },
+    {
+      "filename": "psycopg-3.2.13-py3-none-any.whl",
+      "metadata_sha256": "995b5ce6532cccdfa002b75788947d325e21b0865b2c7a55dcc79af637252b5a",
+      "metadata_url": "https://pypi.org/pypi/psycopg/3.2.13/json",
+      "project": "psycopg",
+      "purpose": "runtime",
+      "sha256": "a481374514f2da627157f767a9336705ebefe93ea7a0522a6cbacba165da179a",
+      "source_url": "https://files.pythonhosted.org/packages/a9/14/f2724bd1986158a348316e86fdd0837a838b14a711df3f00e47fba597447/psycopg-3.2.13-py3-none-any.whl",
+      "version": "3.2.13"
+    },
+    {
+      "filename": "psycopg_binary-3.2.13-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "metadata_sha256": "bb605737002ace0cedd21c3c1bfc840d568b40d99d1dbcc0c3af980fb28c79dc",
+      "metadata_url": "https://pypi.org/pypi/psycopg-binary/3.2.13/json",
+      "project": "psycopg-binary",
+      "purpose": "runtime",
+      "sha256": "c96cb5a27e68acac6d74b64fca38592a692de9c4b7827339190698d58027aa45",
+      "source_url": "https://files.pythonhosted.org/packages/46/33/bed384665356bb9ba17dd8e104884d87cc2343d16dffdfd9aaa9a159bd4d/psycopg_binary-3.2.13-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "version": "3.2.13"
+    },
+    {
+      "filename": "py4j-0.10.9.9-py2.py3-none-any.whl",
+      "metadata_sha256": "b35396f113b31c468719670e2200171a82f4bcf6832dcd8b64651c0b1606ab95",
+      "metadata_url": "https://pypi.org/pypi/py4j/0.10.9.9/json",
+      "project": "py4j",
+      "purpose": "runtime",
+      "sha256": "c7c26e4158defb37b0bb124933163641a2ff6e3a3913f7811b0ddbe07ed61533",
+      "source_url": "https://files.pythonhosted.org/packages/bd/db/ea0203e495be491c85af87b66e37acfd3bf756fd985f87e46fc5e3bf022c/py4j-0.10.9.9-py2.py3-none-any.whl",
+      "version": "0.10.9.9"
+    },
+    {
+      "filename": "python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+      "metadata_sha256": "7938916002e8d70c9d32cbaf43c467d163af3aadd8c3b358bda5babd1f7836ee",
+      "metadata_url": "https://pypi.org/pypi/python-dateutil/2.9.0.post0/json",
+      "project": "python-dateutil",
+      "purpose": "runtime",
+      "sha256": "a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427",
+      "source_url": "https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+      "version": "2.9.0.post0"
+    },
+    {
+      "filename": "s3transfer-0.14.0-py3-none-any.whl",
+      "metadata_sha256": "1f594273b8572cdfb195adc17d7c1b6425e63b9d7b90e5d5e79225f9c6b05c23",
+      "metadata_url": "https://pypi.org/pypi/s3transfer/0.14.0/json",
+      "project": "s3transfer",
+      "purpose": "runtime",
+      "sha256": "ea3b790c7077558ed1f02a3072fb3cb992bbbd253392f4b6e9e8976941c7d456",
+      "source_url": "https://files.pythonhosted.org/packages/48/f0/ae7ca09223a81a1d890b2557186ea015f6e0502e9b8cb8e1813f1d8cfa4e/s3transfer-0.14.0-py3-none-any.whl",
+      "version": "0.14.0"
+    },
+    {
+      "filename": "six-1.17.0-py2.py3-none-any.whl",
+      "metadata_sha256": "d8de39dd52b73048d81a8fd78022ee2bc72f8b568bcf0d88e5d5069c302b1208",
+      "metadata_url": "https://pypi.org/pypi/six/1.17.0/json",
+      "project": "six",
+      "purpose": "runtime",
+      "sha256": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+      "source_url": "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl",
+      "version": "1.17.0"
+    },
+    {
+      "filename": "typing_extensions-4.15.0-py3-none-any.whl",
+      "metadata_sha256": "e97e0b1087254aa1c7e8b2074c3796124dfd7d26e0f54ffcdc3a975b53047938",
+      "metadata_url": "https://pypi.org/pypi/typing_extensions/4.15.0/json",
+      "project": "typing_extensions",
+      "purpose": "runtime",
+      "sha256": "f0fa19c6845758ab08074a0cfa8b7aecb71c999ca73d62883bc25cc018c4e548",
+      "source_url": "https://files.pythonhosted.org/packages/18/67/36e9267722cc04a6b9f15c7f3441c2363321a3ea07da7ae0c0707beb2a9c/typing_extensions-4.15.0-py3-none-any.whl",
+      "version": "4.15.0"
+    },
+    {
+      "filename": "urllib3-2.5.0-py3-none-any.whl",
+      "metadata_sha256": "6959d75b4e147b34c6176df8af7f73c942b483a76a41f0031da3bc6965d9a9ed",
+      "metadata_url": "https://pypi.org/pypi/urllib3/2.5.0/json",
+      "project": "urllib3",
+      "purpose": "runtime",
+      "sha256": "e6b01673c0fa6a13e374b50871808eb3bf7046c4b125b216f6bf1cc604cff0dc",
+      "source_url": "https://files.pythonhosted.org/packages/a7/c2/fe1e52489ae3122415c51f387e221dd0773709bad6c6cdaa599e8a2c5185/urllib3-2.5.0-py3-none-any.whl",
+      "version": "2.5.0"
+    },
+    {
+      "filename": "packaging-25.0-py3-none-any.whl",
+      "metadata_sha256": "3f37f70ae3aeccc27478101bb021e958d6450e3c9bf88762c2275f96152486d0",
+      "metadata_url": "https://pypi.org/pypi/packaging/25.0/json",
+      "project": "packaging",
+      "purpose": "isolated-wheel-builder",
+      "sha256": "29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484",
+      "source_url": "https://files.pythonhosted.org/packages/20/12/38679034af332785aac8774540895e234f4d07f7545804097de4b666afd8/packaging-25.0-py3-none-any.whl",
+      "version": "25.0"
+    },
+    {
+      "filename": "setuptools-80.9.0-py3-none-any.whl",
+      "metadata_sha256": "e3188a9a8921b0bd16ae2728753269376a4b90ca3413f67b77f77417ab2e503e",
+      "metadata_url": "https://pypi.org/pypi/setuptools/80.9.0/json",
+      "project": "setuptools",
+      "purpose": "isolated-wheel-builder",
+      "sha256": "062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922",
+      "source_url": "https://files.pythonhosted.org/packages/a3/dc/17031897dae0efacfea57dfd3a82fdd2a2aeb58e0ff71b77b87e44edc772/setuptools-80.9.0-py3-none-any.whl",
+      "version": "80.9.0"
+    },
+    {
+      "filename": "wheel-0.45.1-py3-none-any.whl",
+      "metadata_sha256": "617c2b62cc17caeef3fc1e10144bd3d5b8dc2fb93bb67a87f2802c2d0a856c32",
+      "metadata_url": "https://pypi.org/pypi/wheel/0.45.1/json",
+      "project": "wheel",
+      "purpose": "isolated-wheel-builder",
+      "sha256": "708e7481cc80179af0e556bbf0cc00b8444c7321e2700b8d8580231d13017248",
+      "source_url": "https://files.pythonhosted.org/packages/0b/2c/87f3254fd8ffd29e4c02732eee68a83a1d3c346ae39bc6822dcbcb697f2b/wheel-0.45.1-py3-none-any.whl",
+      "version": "0.45.1"
+    }
+  ],
+  "evidence_root": ".local-data/deployment/a1-qualification-20261204",
+  "fingerprinted_jars": 302,
+  "image": {
+    "configuration_digest": "sha256:18b1632c679fb83772dce30dd17296a5f237c4be5f99b8a156ab43fde47cca07",
+    "id": "sha256:b81f6334839c1c6adee7a69217d1174483548acf57c2bfbf40e42a1d959bc3e8",
+    "manifest_list_digest": "sha256:b81f6334839c1c6adee7a69217d1174483548acf57c2bfbf40e42a1d959bc3e8",
+    "platform_manifest_digest": "sha256:30298bc05d006dca97d0efeebe28fa86523e657856667a2a4c5def5c8e755826",
+    "published_to_registry": false,
+    "size_bytes": 4266729881,
+    "tags": [
+      "gdelt-driver:a1-qualification-20261204",
+      "gdelt-worker:a1-qualification-20261204"
+    ]
+  },
+  "jdk_packages": {
+    "openjdk-17-jdk-headless_17.0.21.0.3+1-1~26.04.1_amd64.deb": {
+      "sha256": "f2ca258bc05fbefbffacd2c019011f76a64f51cb85bd4586d26c12374066cf74",
+      "source_url": "https://launchpad.net/~openjdk-security/+archive/ubuntu/ppa/+build/33884705/+files/openjdk-17-jdk-headless_17.0.21.0.3+1-1~26.04.1_amd64.deb"
+    },
+    "openjdk-17-jre-headless_17.0.21.0.3+1-1~26.04.1_amd64.deb": {
+      "sha256": "09b806fb68456085299d7b63686ba66a6c96fd06237b03c659168671507e28a1",
+      "source_url": "https://launchpad.net/~openjdk-security/+archive/ubuntu/ppa/+build/33884705/+files/openjdk-17-jre-headless_17.0.21.0.3+1-1~26.04.1_amd64.deb"
+    }
+  },
+  "limitations": [
+    "Offline local Spark launcher requires explicit SPARK_LOCAL_IP=127.0.0.1 in this Docker environment",
+    "Single-host local[2] only; remote workers and Kubernetes are outside A1",
+    "Image remains local; no registry push or remote pull qualification"
+  ],
+  "processing_artifact": "661a40789feba11b1bd59e062863a5cbd3ebd2c8a927bf2118edbb2cde7bea73",
+  "pyspark_built_wheel": {
+    "pyspark-4.1.3-py2.py3-none-any.whl": "cc45370d2fc5319d88d4c46666c7c8162db4c75d7c385d66053f9dc77ed130c2"
+  },
+  "pyspark_source": {
+    "digests": {
+      "blake2b_256": "a7ae33e589ae3cf03c2e9bb78139de00bdfbdc083ebc45b9a4c282f5e33efe70",
+      "md5": "34e0d6bac1fd0bab9be11bae42b5c8ea",
+      "sha256": "b600238e771e45618a58beaf9d63cfd9aa06f61ce193244cedf890a04a4409f7"
+    },
+    "filename": "pyspark-4.1.3.tar.gz",
+    "url": "https://files.pythonhosted.org/packages/a7/ae/33e589ae3cf03c2e9bb78139de00bdfbdc083ebc45b9a4c282f5e33efe70/pyspark-4.1.3.tar.gz"
+  },
+  "python_source": {
+    "bytes": 23855332,
+    "sha256": "d923c51303e38e249136fc1bdf3568d56ecb03214efdef48516176d3d7faaef8",
+    "url": "https://www.python.org/ftp/python/3.14.4/Python-3.14.4.tar.xz"
+  },
+  "runtime_fingerprint_files": 327,
+  "runtime_record_sha256": "7c88c990cc222d2427955e368714f040089826ef156337131f8b904f22825321",
+  "schema": "gdelt-a1-qualified-inputs-v1",
+  "scope": "A1 local image/runtime only",
+  "source_revision": "d6d092d9dfc6e017af96612df25764d231c39f86",
+  "verified_runtime": {
+    "java": "17.0.21.0.3+1-1-26.04.1-Ubuntu",
+    "packages": {
+      "boto3": "1.40.61",
+      "botocore": "1.40.61",
+      "confluent-kafka": "2.16.1",
+      "jmespath": "1.0.1",
+      "psycopg": "3.2.13",
+      "psycopg-binary": "3.2.13",
+      "py4j": "0.10.9.9",
+      "pyspark": "4.1.3",
+      "python-dateutil": "2.9.0.post0",
+      "s3transfer": "0.14.0",
+      "six": "1.17.0",
+      "typing-extensions": "4.15.0",
+      "urllib3": "2.5.0"
+    },
+    "python": "3.14.4",
+    "scala": "2.13.17"
+  },
+  "wheel_builder_versions": {
+    "packaging": "25.0",
+    "pip": "25.1.1",
+    "setuptools": "80.9.0",
+    "wheel": "0.45.1"
+  }
+}

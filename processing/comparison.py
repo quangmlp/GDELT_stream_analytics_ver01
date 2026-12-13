@@ -2,6 +2,10 @@
 ATOL=1e-10
 RTOL=1e-9
 TOLERANCE_STATUS='approved by owner in Phase 3 implementation conversation, 2026-11-22'
+# B' equivalence profile, owner-approved 2026-12-12: ATOL 1e-10, RTOL 1e-12. Threshold and
+# near-zero boundary cases are reported separately, not failed on their own.
+B_PRIME_ATOL=1e-10
+B_PRIME_RTOL=1e-12
 GOLD_EXCLUSIONS={'generation_id':'execution-specific immutable generation identity'}
 SILVER_EXCLUSIONS={}  # Shared frozen batch timestamp makes even ingested_at comparable.
 
@@ -37,7 +41,7 @@ def compare(actual,expected,excluded=None):
     return {'rows':sum(map(len,left.values())),'atol':ATOL,'rtol':RTOL,'excluded':excluded}
 
 
-def compare_all(actual,expected,excluded=None,limit=20):
+def compare_all(actual,expected,excluded=None,limit=20,atol=ATOL,rtol=RTOL):
     """ADR-004 V6: the same tolerant multiset comparison as compare(), but report EVERY difference.
 
     Returns result PASS/FAIL, row counts, mismatch_count = unmatched actual rows + unmatched expected
@@ -46,7 +50,7 @@ def compare_all(actual,expected,excluded=None,limit=20):
     from collections import defaultdict
     from storage.local import dumps
     excluded=excluded or {}
-    base={'atol':ATOL,'rtol':RTOL,'excluded':excluded}
+    base={'atol':atol,'rtol':rtol,'excluded':excluded}
     if actual.schema!=expected.schema:
         return {**base,'result':'FAIL','mismatch_count':None,'mismatches':['schemas differ'],'rows':None}
     columns=[f for f in actual.schema.fields if f.name not in excluded]
@@ -59,7 +63,7 @@ def compare_all(actual,expected,excluded=None,limit=20):
         return result
     def equal(a,b):
         return all((x is None and y is None) or (x is not None and y is not None and
-                   math.isfinite(x) and math.isfinite(y) and abs(x-y)<=ATOL+RTOL*abs(y)) for x,y in zip(a,b))
+                   math.isfinite(x) and math.isfinite(y) and abs(x-y)<=atol+rtol*abs(y)) for x,y in zip(a,b))
     left,right=groups(actual),groups(expected);mismatches=[];count=0
     for key in sorted(set(left)|set(right)):
         remaining=list(right.get(key,[]));unmatched=[]

@@ -42,12 +42,13 @@ class MaterialTests(unittest.TestCase):
     def test_inventory_is_derived_from_rendered_resources_and_complete(self):
         report = material.inventory(self.c)
         self.assertEqual((report['referenced_but_undefined'], report['defined_but_unused'], report['undefined_keys']), ([], [], []))
-        self.assertEqual((report['kubernetes_secrets'], report['generated'], report['derived']), (26, 25, ['gdelt-s3-server']))
+        self.assertEqual((report['kubernetes_secrets'], report['generated'], report['derived']), (27, 26, ['gdelt-s3-server']))
         referenced = set(material.references(self.c))
         self.assertEqual(referenced - set(SECRET_KEYS), {'gdelt-s3-server'})
         rows = {r['secret']: r for r in report['secrets']}
-        for role in ('worker', 'reader'):
-            self.assertEqual(rows[f'gdelt-object-{role}']['consumers'], ['install-secrets -> gdelt-s3-server identity'])
+        self.assertEqual(rows['gdelt-object-worker']['consumers'], ['install-secrets -> gdelt-s3-server identity'])
+        # M09: the telemetry collector reads Iceberg metadata with the existing read-only object identity.
+        self.assertEqual(rows['gdelt-object-reader']['consumers'], ['Job/gdelt-telemetry', 'install-secrets -> gdelt-s3-server identity'])
         self.assertIn('Job/gdelt-verify', rows['gdelt-grafana-verifier']['consumers'])
         self.assertEqual(len([n for n in SECRET_KEYS if n.endswith('-tls')]), 8)
 
@@ -64,7 +65,7 @@ class MaterialTests(unittest.TestCase):
 
     def test_generated_material_validates_with_install_time_checks(self):
         report = self.validate(self.output)
-        self.assertEqual((report['result'], report['install_time_validation'], report['secrets']), ('VALID', 'PASS', 25))
+        self.assertEqual((report['result'], report['install_time_validation'], report['secrets']), ('VALID', 'PASS', 26))
         self.assertEqual(report['truststore_aliases'], ['gdelt-internal-ca'])
         for name, spec in material.tls_specs(self.c).items():
             self.assertEqual(report['certificates'][name]['subject'], 'CN=' + spec['cn'])

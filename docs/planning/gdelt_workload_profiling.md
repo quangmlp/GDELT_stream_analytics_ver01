@@ -32,6 +32,6 @@ Keep one run manifest, file/attempt profiles, daily dataset/feed summaries, iden
 | Silver estimate | Sample output/input ratios weighted by represented strata; disclose missing strata, small-file and cross-day-dedup uncertainty |
 | Final volume interval | Target unique Silver bytes / estimated daily Silver bytes; keep source, membership, replica and replay accounting separate |
 | Broker/cluster disk | Serialized retained log and replicated Bronze/Silver/Gold/serving, plus shuffle/checkpoints/staging/headroom; label every assumed factor |
-| Repeated scans | Use the existing [window cost model](../architecture/window_computation.md#repeated-24h-scan-cost); actual pruning/cache/throughput belongs to Experiment 2A |
+| Repeated scans | Use the existing [window cost model](../architecture/window_computation.md); actual pruning/cache/throughput belongs to Experiment 2A |
 
 Label values as measured, estimated or unavailable, including quantile/cardinality methods and sample counts. Do not replace absent results with the earlier one-slot extrapolation. Use the resulting evidence to refine ingestion/storage configuration and corpus size; no benchmark or compatibility claim is made here.

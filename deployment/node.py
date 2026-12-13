@@ -31,6 +31,10 @@ def configure(c):
         M04_SPARK_MASTER=f'spark://spark-master.{domain}:7077',M04_SCRATCH='/work/scratch',
         M07_CLICKHOUSE_URL=f'https://clickhouse.{domain}:8443',SPARK_DAEMON_MEMORY='512m',
         SPARK_LOCAL_IP=os.environ.get('POD_IP','127.0.0.1'))
+    if c.get('bronze_store'):
+        # ADR-005: Bronze objects and manifests on GCS through Workload Identity (no key material).
+        os.environ.update(M04_BRONZE_SCHEME='gs',M04_BRONZE_BUCKET=c['bronze_store']['bucket'],
+                          M04_GCS_PROJECT=c['bronze_store']['project'])
     private=Path('/run/gdelt');private.mkdir(exist_ok=True)
     for role in ('admin','bronze','owner'):
         root=Path('/run/credentials/object-'+role)
@@ -74,6 +78,29 @@ def configure(c):
 PREPARED=Path('/work/prepared')
 
 
+def epoch_root(epoch=None,base=Path('/work')):
+    """Legacy single-epoch layout is `/work`; C2 domain epochs live in `/work/epochs/<key>`."""
+    if epoch is None:return base
+    import re
+    if not re.fullmatch('[0-9a-f]{12}',str(epoch)):raise ValueError('Epoch key must be 12 lowercase hex characters')
+    return base/'epochs'/epoch
+
+
+def prepared_root(work):
+    """Prepared epochs stay in the shared `<base>/prepared` for both layouts."""
+    work=Path(work)
+    return work.parent.parent/'prepared' if work.parent.name=='epochs' else work/'prepared'
+
+
+def take_epoch(arguments):
+    """Split an optional leading `--epoch KEY` from Job arguments."""
+    arguments=list(arguments or [])
+    if arguments[:1]==['--epoch']:
+        if len(arguments)<2:raise ValueError('--epoch requires a key')
+        return arguments[1],arguments[2:]
+    return None,arguments
+
+
 def prepared_contract(raw,value,root=None):
     """Only a COMPLETE B1 epoch's exact contract bytes may be staged on this volume."""
     root=PREPARED if root is None else Path(root)
@@ -93,7 +120,9 @@ def stage_contract(c,source=Path('/run/contract/contract.json'),work=Path('/work
     with locked(work/'staging-lock'):  # a Path: locked() calls root.mkdir (a str failed on GKE, 2026-12-08)
         raw=source.read_bytes();value=json.loads(raw)
         validate_contract(c,value)
-        prepared_contract(raw,value,work/'prepared')
+        prepared_contract(raw,value,prepared_root(work))
+        if work.parent.name=='epochs' and value['query_epoch']!=work.name:raise ValueError('Contract epoch differs from the epoch root')
+        work.mkdir(parents=True,exist_ok=True)
         target=work/'contract.json'
         if target.exists():
             if target.read_bytes()!=raw:raise ValueError('Frozen contract already exists; cannot rebind')
@@ -102,17 +131,34 @@ def stage_contract(c,source=Path('/run/contract/contract.json'),work=Path('/work
         return {'staged_sha256':__import__('hashlib').sha256(raw).hexdigest()}
 
 
+def attempts(work):
+    """H1: driver attempt markers (STARTED/FINISHED/FAILED) and their recovery resolutions."""
+    root=Path(work)/'execution'/'attempts';found=[]
+    for p in sorted(root.glob('*.json')) if root.is_dir() else []:
+        if p.name.endswith('.resolved.json'):continue
+        value=json.loads(p.read_text());value['resolved']=(root/(p.stem+'.resolved.json')).is_file();found.append(value)
+    return sorted(found,key=lambda a:a['started_at'])
+
+
+def unresolved_attempts(work):
+    return [a for a in attempts(work) if a['state'] in ('STARTED','FAILED') and not a['resolved']]
+
+
 def completed_execution(work=Path('/work')):
     """The staged epoch's M06 driver finished: exit 0, Spark stopped, contract bound to a COMPLETE epoch."""
     contract=work/'contract.json'
     if not contract.is_file():raise ValueError('No staged epoch contract')
     raw=contract.read_bytes();value=json.loads(raw)
-    prepared_contract(raw,value,work/'prepared')
+    prepared_contract(raw,value,prepared_root(work))
     runs=[r for r in (work/'execution'/'runs').glob('*.json') if not r.name.endswith(('.stopped-proof.json','.recovered.json'))]
     if not runs:raise ValueError('No M06 driver execution record on this volume')
     last=max((json.loads(r.read_text()) for r in runs),key=lambda r:r['started_at'])
     if last.get('exit_status')!=0 or not last.get('spark_stopped') or last.get('query_epoch')!=value['query_epoch']:
         raise ValueError('The latest M06 execution for this epoch did not complete successfully')
+    recorded=attempts(work)
+    if unresolved_attempts(work):raise ValueError('An unresolved driver attempt exists; prove stop with recover-attempt')
+    if recorded and (recorded[-1]['state']!='FINISHED' or recorded[-1].get('run_id')!=last['run_id']):
+        raise ValueError('The latest driver attempt did not finish this execution')
     return value,last
 
 
@@ -162,6 +208,17 @@ def evidence_manifest(work=Path('/work'),*,exclude=()):
     return files
 
 
+def require_epoch_artifact(c,value):
+    """Strict artifact identity for an epoch-scoped operation: contract = configuration = packaged image.
+
+    driver/reference/stage-contract already enforce this; serving and verify use it too, so an epoch is only
+    ever executed, published or verified by the processing artifact it was frozen with.
+    """
+    from storage.manifests import artifact
+    if value.get('artifact')!=c['application_artifact'] or artifact()[1]!=c['application_artifact']:
+        raise ValueError('Execution/image artifact differs')
+
+
 def verify(c,work=Path('/work'),retry=False):
     """Roadmap B3/B4 verification (fresh-process reader digests, Grafana panels) with A6 evidence.
 
@@ -171,6 +228,7 @@ def verify(c,work=Path('/work'),retry=False):
     from storage.local import atomic_json
     from serving.real import run
     value,last=completed_execution(work)
+    require_epoch_artifact(c,value)
     placement=work/'evidence'/('executors-'+last['run_id']+'.json')
     hosts=json.loads(placement.read_text()).get('distinct_hosts') or [] if placement.is_file() else []
     if len(hosts)<2:raise ValueError('Roadmap B2 requires M06 executors observed on two distinct worker hosts')
@@ -190,8 +248,10 @@ def verify(c,work=Path('/work'),retry=False):
                 'verification_pod':{k:os.environ.get(k) for k in ('POD_NAME','POD_UID','NODE_NAME')},
                 'executor_placement':json.loads(placement.read_text()),
                 'note':'Kubernetes Job/pod status, exit codes and timing are captured by deployment collect'}
-    result=run(work,verify_only=True,identities=identities,paths={'contract':work/'contract.json',
-        'input':work/'prepared'/value['query_epoch']/'input.json','runtime':work/'execution',
+    from .completion import domain_of,verify_epoch
+    if domain_of(work):result=verify_epoch(work,identities,output)  # C2 cumulative epoch: generalized checks
+    else:result=run(work,verify_only=True,identities=identities,paths={'contract':work/'contract.json',
+        'input':prepared_root(work)/value['query_epoch']/'input.json','runtime':work/'execution',
         'publication':work/'serving','output':output})
     if retry:
         original=json.loads(first.read_text())
@@ -208,14 +268,15 @@ def verify(c,work=Path('/work'),retry=False):
                       'evidence_manifest_sha256':digest,'evidence_files':len(manifest)},sort_keys=True),flush=True)
 
 
-def driver(c):
+def driver(c,work=Path('/work')):
     from storage.manifests import artifact
     from storage.local import atomic_json
     from storage.control import Control
     from processing.streaming.runtime import run
-    contract=Path('/work/contract.json');value=json.loads(contract.read_text())
+    contract=work/'contract.json';value=json.loads(contract.read_text())
     from .contract import validate as validate_contract
     validate_contract(c,value)
+    prepared_contract(contract.read_bytes(),value,prepared_root(work))
     expected=f'kafka.{c["namespace"]}.svc.{c["cluster_dns"]}:9093'
     if value['artifact']!=c['application_artifact'] or artifact()[1]!=c['application_artifact']:
         raise ValueError('Execution/image artifact differs')
@@ -232,9 +293,23 @@ def driver(c):
     identity={'config_sha256':fingerprint(c),'artifact':artifact()[1],
         'pod':os.environ.get('POD_NAME'),'pod_uid':os.environ.get('POD_UID'),'node':os.environ.get('NODE_NAME'),
         'at':datetime.now(timezone.utc).isoformat(),'contract_sha256':__import__('hashlib').sha256(contract.read_bytes()).hexdigest()}
-    atomic_json(Path('/work/evidence')/(uuid4().hex+'.json'),identity)
-    run(contract,'/work/execution','/opt/ivy',available_now=True)
-    record_placement(c)
+    atomic_json(work/'evidence'/(uuid4().hex+'.json'),identity)
+    # H1: a durable attempt marker before native work; an abrupt crash leaves it STARTED.
+    blocked=unresolved_attempts(work)
+    if blocked:raise ValueError('Unresolved driver attempt '+blocked[0]['attempt_id']+'; prove stop with recover-attempt before retrying')
+    attempt={'attempt_id':uuid4().hex,'state':'STARTED','started_at':datetime.now(timezone.utc).isoformat(),**identity,
+             'query_epoch':value['query_epoch']}
+    marker=work/'execution'/'attempts'/(attempt['attempt_id']+'.json');atomic_json(marker,attempt)
+    try:
+        # Frozen epoch: Silver per micro-batch, then Gold once over the final Silver (Option A, ADR-006).
+        run(contract,str(work/'execution'),'/opt/ivy',available_now=True,gold_mode='epoch')
+    except BaseException as exc:
+        atomic_json(marker,{**attempt,'state':'FAILED','failed_at':datetime.now(timezone.utc).isoformat(),'error_type':type(exc).__name__})
+        raise
+    runs=[json.loads(r.read_text()) for r in (work/'execution'/'runs').glob('*.json') if not r.name.endswith(('.stopped-proof.json','.recovered.json'))]
+    last=max(runs,key=lambda r:r['started_at'])
+    atomic_json(marker,{**attempt,'state':'FINISHED','finished_at':datetime.now(timezone.utc).isoformat(),'run_id':last['run_id']})
+    record_placement(c,work)
 
 
 def executor_placement(c,started,finished,fetch=None,application='gdelt-m04'):
@@ -273,8 +348,35 @@ def record_placement(c,work=Path('/work')):
     return placement
 
 
+def supervise(arguments,root='/work/acquisition',factory=None):
+    """C1 entry point: one bounded supervisor run; SIGTERM/SIGINT or <root>/supervisor/STOP stop it between cycles."""
+    import signal,threading
+    from datetime import datetime,timedelta
+    o=argparse.ArgumentParser(prog='supervise')
+    o.add_argument('--start');o.add_argument('--max-cycles',type=int);o.add_argument('--until')
+    o.add_argument('--interval',type=int,default=900);o.add_argument('--lookback-minutes',type=int,default=120)
+    o.add_argument('--delay-minutes',type=int,default=30);o.add_argument('--base-backoff',type=int,default=60)
+    o.add_argument('--max-backoff',type=int,default=3600)
+    s=o.parse_args(arguments)
+    if s.max_cycles is None and s.until is None:raise ValueError('A supervised run must be bounded by --max-cycles or --until')
+    if s.max_cycles is not None and s.max_cycles<1:raise ValueError('--max-cycles must be positive')
+    until=datetime.fromisoformat(s.until.replace('Z','+00:00')) if s.until else None
+    if until is not None and until.tzinfo is None:raise ValueError('--until must include a timezone')
+    if factory is None:
+        from .supervisor import deployment_supervisor as factory
+    sup,control=factory(root,lookback=timedelta(minutes=s.lookback_minutes),delay=timedelta(minutes=s.delay_minutes),
+                        interval=s.interval,base_backoff=s.base_backoff,max_backoff=s.max_backoff)
+    flag=threading.Event()
+    for sig in (signal.SIGTERM,signal.SIGINT):signal.signal(sig,lambda *_:flag.set())
+    try:state=sup.run(start=s.start,max_cycles=s.max_cycles,until=until,stop=flag.is_set)
+    finally:control.close()
+    return {'supervisor':state['state'],'stop_reason':state.get('stop_reason'),'cycles':state['cycles'],'cursor':state['cursor'],
+            'eligible':len(state['eligible']),'backlog':len(state['backlog']),'blocked':len(state['blocked']),
+            'missing':len(state['missing']),'consecutive_failures':state['consecutive_failures']}
+
+
 def main(argv=None):
-    p=argparse.ArgumentParser();p.add_argument('mode',choices=['spark-master','spark-worker','initialize','health','driver','ingestion','stage-contract','probe','prepare','serving','reference','verify'])
+    p=argparse.ArgumentParser();p.add_argument('mode',choices=['spark-master','spark-worker','initialize','health','driver','recover','ingestion','stage-contract','probe','prepare','serving','reference','verify','telemetry','lake'])
     p.add_argument('arguments',nargs=argparse.REMAINDER);args=p.parse_args(argv)
     try:
         c=load(os.environ['GDELT_CONFIG'])
@@ -289,18 +391,81 @@ def main(argv=None):
                      '--host',os.environ['POD_IP'],'--port','7077' if cls=='Master' else '7078']
             if cls=='Worker':command+=['--cores','2','--memory','4g',f'spark://spark-master.{domain}:7077']
             os.execv(command[0],command)
-        elif args.mode=='driver':driver(c)
-        elif args.mode=='stage-contract':
-            print(json.dumps(stage_contract(c)))
+        elif args.mode=='lake':
+            # B′ X1: Iceberg-on-GCS qualification in an approved scratch catalog/bucket only.
+            from .qualify_lake import main as lake
+            lake([a for a in args.arguments if a!='--'])
+        elif args.mode=='telemetry':
+            # M09: read-only evidence collection into gdelt_ops (setup needs the admin role).
+            from .telemetry import main as telemetry
+            telemetry(c,[a for a in args.arguments if a!='--'])
+        elif args.mode=='recover':
+            # C5: resolve an unresolved driver attempt from recorded Kubernetes + live Spark stop proof.
+            epoch,rest=take_epoch(args.arguments);work=epoch_root(epoch)
+            if rest:raise ValueError('recover accepts only --epoch')
+            from datetime import datetime,timezone
+            from urllib.request import urlopen
+            from storage.control import Control
+            from storage.manifests import artifact
+            from processing.streaming.runtime import validate_source
+            from .recovery import recover
+            proof=json.loads(Path('/run/recovery/proof.json').read_text())
+            control=Control(os.environ['M04_CANONICAL_DSN'])
+            try:
+                result=recover(work,proof,control=control,config_sha256=fingerprint(c),artifact=artifact()[1],
+                               fetch=lambda url:json.load(urlopen(url,timeout=10)),
+                               master_url=f'http://spark-master.{domain}:8080/json/',validate_offsets=validate_source,
+                               now=datetime.now(timezone.utc))
+            finally:control.close()
+            print(json.dumps(result,sort_keys=True),flush=True)
+        elif args.mode in ('driver','stage-contract','reference','serving','verify'):
+            epoch,rest=take_epoch(args.arguments);work=epoch_root(epoch)
+            if args.mode=='driver':
+                if rest:raise ValueError('driver accepts only --epoch')
+                driver(c,work)
+            elif args.mode=='stage-contract':
+                if rest:raise ValueError('stage-contract accepts only --epoch')
+                print(json.dumps(stage_contract(c,work=work)))
+            elif args.mode=='reference':
+                if rest:raise ValueError('reference accepts only --epoch')
+                reference(c,work)
+            elif args.mode=='verify':
+                if rest not in ([],['retry']):raise ValueError('verify accepts only an optional retry argument')
+                verify(c,work,retry=rest==['retry'])
+                from .completion import domain_of,verified
+                if domain_of(work) and rest!=['retry']:print(json.dumps({'domain_epoch':verified(work)['state']}),flush=True)
+            elif rest[:1]==['abandon']:
+                # Supersede a never-authorized publication of this epoch's own Gold scope. No authorization, no epoch
+                # transition; staged rows stay invisible. The publisher refuses AUTHORIZED/ACTIVE publications.
+                import re
+                if len(rest)!=2 or not re.fullmatch('[0-9a-f]{64}',rest[1]):raise ValueError('Expected abandon <64-hex publication id>')
+                value=json.loads((work/'contract.json').read_text())
+                require_epoch_artifact(c,value)
+                from serving.__main__ import main as serving
+                sys.argv=['serving','abandon','--gold-namespace',value['gold_namespace'],'--publication',rest[1],
+                          '--reason','superseded: epoch '+value['query_epoch']+' is served under a newer serving-code digest']
+                serving()
+            else:
+                if len(rest)!=1 or rest[0] not in ('publish','resume','refresh'):raise ValueError('Expected publish, resume or refresh')
+                value=json.loads((work/'contract.json').read_text())
+                require_epoch_artifact(c,value)  # before authorize(): a refused epoch is left untouched
+                from .completion import authorize,domain_of,published
+                if domain_of(work):
+                    # C4: only a complete final scope of the domain's latest epoch may authorize serving.
+                    completed_execution(work)
+                    from storage.control import Control
+                    control=Control(os.environ['M04_CANONICAL_DSN'])
+                    try:authorize(work,control)
+                    finally:control.close()
+                from serving.__main__ import main as serving
+                sys.argv=['serving',rest[0],'--gold-namespace',value['gold_namespace'],'--directory',str(work/'serving'),'--ivy','/opt/ivy']
+                serving()
+                if domain_of(work) and rest[0]=='publish':print(json.dumps({'domain_epoch':published(work)['state']}),flush=True)
         elif args.mode=='probe':
             from deployment.runtime import probe
             # Machine-readable result in the Job log as well as on the epoch volume.
             print(json.dumps(probe(argparse.Namespace(master=os.environ['M04_SPARK_MASTER'],ivy=Path('/opt/ivy'),min_hosts=2,
                 partitions=16,output=Path('/work/worker-probe.json'))),sort_keys=True),flush=True)
-        elif args.mode=='reference':reference(c)
-        elif args.mode=='verify':
-            if args.arguments not in ([],['retry']):raise ValueError('verify accepts only an optional retry argument')
-            verify(c,retry=args.arguments==['retry'])
         elif args.mode=='initialize':
             from .initialize import initialize
             initialize(c)
@@ -318,6 +483,15 @@ def main(argv=None):
             from serving.real import prepare_deployment
             from .contract import validate as validate_contract
             prepare_deployment(c,selected.slot,PREPARED,supersede=selected.supersede,validate=lambda v:validate_contract(c,v))
+        elif args.mode=='prepare' and args.arguments[:1]==['epoch']:
+            # C2: admit and freeze the next cumulative epoch of one domain, then publish and emit its contract.
+            options=argparse.ArgumentParser(prog='epoch')
+            options.add_argument('--domain',required=True);options.add_argument('--cutoff',required=True)
+            options.add_argument('--create-start')
+            options.add_argument('--max-offsets',type=int)
+            selected=options.parse_args(args.arguments[1:])
+            from .planner import prepare_epoch
+            prepare_epoch(c,selected.domain,selected.cutoff,create_start=selected.create_start,max_offsets=selected.max_offsets)
         elif args.mode=='prepare':
             from storage.cli import main as storage
             if not args.arguments or args.arguments[0] not in ('promote','freeze','publish','coverage-plan','coverage-show','coverage-record','coverage-reconcile'):raise ValueError('Expected an existing source-registration/publication command')
@@ -325,14 +499,11 @@ def main(argv=None):
             if extra[0]=='promote':extra+=['--root','/work/acquisition']
             if extra[0]=='publish':extra+=['--bootstrap-servers',f'kafka.{domain}:9093','--topic-prefix',c['topic_prefix']]
             storage(extra)
-        elif args.mode=='serving':
-            if len(args.arguments)!=1 or args.arguments[0] not in ('publish','resume','refresh'):raise ValueError('Expected publish, resume or refresh')
-            value=json.loads(Path('/work/contract.json').read_text())
-            from serving.__main__ import main as serving
-            sys.argv=['serving',args.arguments[0],'--gold-namespace',value['gold_namespace'],'--directory','/work/serving','--ivy','/opt/ivy']
-            serving()
+        elif args.mode=='ingestion' and args.arguments[:1]==['supervise']:
+            # C1: bounded supervised acquisition (download, validate, Bronze promotion; never Kafka).
+            print(json.dumps(supervise(args.arguments[1:]),sort_keys=True),flush=True)
         elif args.mode=='ingestion':
-            # Existing CLI, durable landing/report paths; no supervisor/epoch planner.
+            # Existing CLI, durable landing/report paths; no epoch planner.
             from ingestion.cli import main as ingestion
             if not args.arguments:raise ValueError('Explicit ingestion arguments required')
             raise SystemExit(ingestion(['--root','/work/acquisition','--log-dir','/work/acquisition/logs',*args.arguments]))

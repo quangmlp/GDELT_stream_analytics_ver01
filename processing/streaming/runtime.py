@@ -49,7 +49,7 @@ def validate_source(contract,checkpoint):
 
 
 def run(contract_path,directory,ivy,*,seconds=None,available_now=False,clock_file=None,
-        timer_interval=60,fault_stage=None):
+        timer_interval=60,fault_stage=None,gold_mode='per-batch'):
     import sys
     contract=json.loads(Path(contract_path).read_text());root=Path(directory).resolve();root.mkdir(parents=True,exist_ok=True)
     from storage.manifests import artifact
@@ -62,10 +62,10 @@ def run(contract_path,directory,ivy,*,seconds=None,available_now=False,clock_fil
     spark=None;pipeline=None;dispatcher=None;query=None;failed=True;error=None;owner=None
     lease=None;lease_held=False
     result={'run_id':runid,'started_at':started,'command':sys.argv,'checkpoint':str(checkpoint),
-            'contract':str(Path(contract_path).resolve()),'pid':os.getpid(),'fault_stage':fault_stage}
+            'contract':str(Path(contract_path).resolve()),'pid':os.getpid(),'fault_stage':fault_stage,'gold_mode':gold_mode}
     try:
         lease=locked(root/'query-lock');lease.__enter__();lease_held=True
-        spark=spark_session(settings,ivy);pipeline=Pipeline(settings,spark,contract)
+        spark=spark_session(settings,ivy);pipeline=Pipeline(settings,spark,contract,gold_mode=gold_mode)
         dispatcher=Dispatcher(initializer=lambda:spark._jvm.org.apache.spark.sql.SparkSession.setActiveSession(spark._jsparkSession))
         def inject(stage):
             if fault_stage==stage:
@@ -92,6 +92,10 @@ def run(contract_path,directory,ivy,*,seconds=None,available_now=False,clock_fil
         if query.isActive:query.stop()
         if query.exception() is not None:raise RuntimeError(str(query.exception()))
         result['progress']=[json.loads(p.json) for p in query.recentProgress]
+        if gold_mode=='epoch':
+            result['epoch_gold']=pipeline.epoch_gold()
+            if available_now and result['epoch_gold']['state']!='ACCEPTED':
+                raise RuntimeError('Frozen epoch drained without an accepted Gold generation over complete Silver')
         failed=False
     except BaseException as exc:
         error=type(exc).__name__;result['error_type']=error

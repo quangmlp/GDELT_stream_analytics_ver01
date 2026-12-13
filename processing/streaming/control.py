@@ -37,6 +37,73 @@ def source_digests(partition, manifests, bounds=None):
     if version is not None:yield (version,count,digest.hexdigest(),bad)
 
 
+def archive_lines(settings):
+    """Reader of selected source lines {row_number: raw} of one registered archive, from immutable Bronze."""
+    def read(manifest, numbers):
+        import zipfile
+        from storage.objects import Objects
+        from storage.bronze.remote import validate
+        source=Source(manifest['dataset'],manifest['feed'],manifest['source_slot_utc'],manifest['source_filename'],manifest['source_url'])
+        found={}
+        with Objects(settings,role='OWNER').download(manifest['object_uri'],manifest['sha256'],manifest['compressed_size_bytes']) as path:
+            validate(path,source)
+            with zipfile.ZipFile(path) as archive,archive.open(manifest['zip_member']) as rows:
+                for number,raw in enumerate(rows,1):
+                    if number in numbers:found[number]=raw
+        return found
+    return read
+
+
+def bronze_digests(partition, manifests, bounds=None, read=None):
+    """Per source version: (count, publisher-output digest, violations), re-derived from immutable Bronze (ADR-010:
+    the thin observation index holds no source fields).
+
+    partition: rows (file_version_id, row_number, payload_hash, source_fields) sorted by version then row number;
+    observations carry `payload_hash`, quarantine rows `source_fields`. The digest is the publisher's
+    (`storage.publication`) over the Bronze re-parse of the landed row numbers, so it equals the marker digest only if
+    exactly the published rows landed. A violation is a landed row inside the persisted parser rejects, outside
+    1..total or absent from the archive, or whose Silver content differs from the Bronze re-derivation (observation
+    payload_hash; quarantine source fields). read(manifest, numbers) -> {number: raw} (`archive_lines`)."""
+    from ingestion.publisher.parsing import PARSERS
+    from storage.normalize import normalize_parsed
+    bounds=bounds or {}
+    def finish(version,landed):
+        m=manifests[version];total,rejects=bounds.get(version,(None,frozenset()))
+        lines=read(m,{r.row_number for r in landed})
+        source=Source(m['dataset'],m['feed'],m['source_slot_utc'],m['source_filename'],m['source_url'])
+        digest=hashlib.sha256();bad=0
+        for row in landed:
+            n=row.row_number
+            if n in rejects or (total is not None and not 1<=n<=total) or n not in lines:
+                bad+=1;continue
+            parsed=PARSERS[m['dataset']](lines[n],source_id=version,row_number=n)
+            if isinstance(parsed,RejectedRow):raise ValueError('Silver holds a row that Bronze parses as a parser reject')
+            if row.payload_hash is not None:
+                if normalize_parsed(parsed,m,n,None)['payload_hash']!=row.payload_hash:bad+=1
+            elif tuple(row.source_fields or ())!=tuple(parsed.source_fields):bad+=1
+            record={'schema_version':PARSER_VERSION,'dataset':source.dataset,'feed':source.feed,
+                    'file_id':source.file_id,'file_version_id':version,'source_url':source.url,
+                    'source_sha256':m['sha256'],'record':json.loads(dumps(asdict(parsed)))}
+            digest.update(serialize(record))
+        return (version,len(landed),digest.hexdigest(),bad)
+    version=None;landed=[]
+    for row in partition:
+        if row.file_version_id!=version:
+            if version is not None:yield finish(version,landed)
+            version=row.file_version_id;landed=[]
+        landed.append(row)
+    if version is not None:yield finish(version,landed)
+
+
+def landed_rows(observations, quarantine):
+    """(file_version_id, row_number, payload_hash, source_fields) of observations (thin) and quarantine (full)."""
+    from pyspark.sql import functions as F
+    return (observations.select('file_version_id','row_number','payload_hash',
+                                F.lit(None).cast('array<string>').alias('source_fields'))
+            .unionByName(quarantine.select('file_version_id','row_number',F.lit(None).cast('string').alias('payload_hash'),
+                                           'source_fields')))
+
+
 def completed_source(publication,manifest,digest,contract,processed):
     if (publication['destination']!=contract['destination'] or
             publication['state']!='COMPLETE' or publication.get('in_flight') or publication.get('unresolved')):
@@ -92,12 +159,14 @@ class Consumer:
             if not same and plan['offsets']['start']!=previous:raise ValueError('Missing earlier consumer input')
             if old and not same and plan['batch_id']!=old['last_plan']['batch_id']+1:raise ValueError('Consumer batch discontinuity')
             publications=self.publications_snapshot();pub_revision=self.publication_revision(publications)
-            combined=frames['observations'].unionByName(frames['quarantine']).select('file_version_id','row_number','source_fields')
+            combined=landed_rows(frames['observations'],frames['quarantine'])
             manifests=self.manifests
             bounds={v:(p['bound']['counts']['total'],frozenset(n for n,_ in p['bound'].get('rejected') or []))
                     for v,p in ((v,publications.get(self.publications[v])) for v in manifests) if p and 'bound' in p}
+            from dataclasses import replace
+            read=archive_lines(replace(self.silver.settings,control_dsn='',catalog_password=''))
             digests={v:(n,h,b) for v,n,h,b in combined.repartition('file_version_id').sortWithinPartitions(
-                'file_version_id','row_number').rdd.mapPartitions(lambda p:source_digests(p,manifests,bounds)).collect()}
+                'file_version_id','row_number').rdd.mapPartitions(lambda p:bronze_digests(p,manifests,bounds,read)).collect()}
             complete=[]
             for v,m in manifests.items():
                 p=publications.get(self.publications[v])

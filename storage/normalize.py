@@ -40,6 +40,12 @@ def typed_fields(dataset, fields):
     return values
 
 
+def payload_hash(equality):
+    """Payload fingerprint of a typed source vector (unchanged definition: hash of the serialized equality payload).
+    The serialized payload itself is not persisted (ADR-010); Bronze re-derives it when a comparison needs it."""
+    return identity('payload-v1', serialize({'policy': POLICY, 'values': equality}).decode())
+
+
 def normalize(raw, manifest, row_number, ingested_at):
     dataset, version = manifest['dataset'], manifest['file_version_id']
     result = PARSERS[dataset](raw, source_id=version, row_number=row_number)
@@ -54,7 +60,7 @@ def normalize_parsed(result, manifest, row_number, ingested_at, *, raw=None):
                file_version_id=version, source_uri=manifest['object_uri'],
                source_sha256=manifest['sha256'], member=manifest['zip_member'],
                row_number=row_number, parser_version='local-v1', policy_version=POLICY,
-               ingested_at=ingested_at, business_key=None, equality_payload=None,
+               ingested_at=ingested_at, business_key=None,
                payload_hash=None, observed_at=None, occurred_on=None, event_id=None,
                gkg_record_id=None, collection_id=None, document_identifier=None,
                source_name=None, event_code=None, event_base_code=None, event_root_code=None,
@@ -105,8 +111,7 @@ def normalize_parsed(result, manifest, row_number, ingested_at, *, raw=None):
                        themes=sorted(set(filter(None, result.themes))),
                        persons=sorted(set(filter(None, result.persons))),
                        organizations=sorted(set(filter(None, result.organizations))))
-        row['equality_payload'] = serialize({'policy': POLICY, 'values': equality}).decode()
-        row['payload_hash'] = identity('payload-v1', row['equality_payload'])
+        row['payload_hash'] = payload_hash(equality)
         row['source_fields'] = list(fields)
     except ValueError as exc:
         row.update(business_key=None, rejection_reason='INVALID_TYPED_FIELD: ' + str(exc),

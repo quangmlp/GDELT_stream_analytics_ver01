@@ -3,9 +3,11 @@ Bronze-to-Silver rebuild).
 
 V3  audit-time source-row accounting: Bronze recount, exactly one disposition per row, every
     persisted parser reject re-derived from the frozen Bronze bytes (processing.accounting).
-V2  canonical self-consistency on the pinned head: (a) observations/quarantine re-normalize from
-    their own source fields, (b) canonical relations equal their recomputation over observations,
-    (c) occurrence invariant.
+V2  canonical self-consistency on the pinned head (ADR-010: the observation index holds no payload, so the
+    full rows are re-derived from the frozen Bronze archives): (a) every index row equals the Bronze
+    re-normalization of its source row (thin columns) and every quarantine row re-normalizes from its own
+    stored source; (b) canonical relations equal `canonical_sql` over the Bronze-derived full rows of the
+    indexed occurrences; (c) occurrence invariant.
 V1  batch Gold over the pinned accepted canonical Silver head, compared with the accepted
     incremental generation within the approved tolerances; every difference reported (V6).
 
@@ -33,7 +35,7 @@ from storage.gold import Gold
 from storage.local import atomic_json
 from storage.normalize import normalize, normalize_parsed
 from storage.objects import Objects
-from storage.silver import DATASETS, Silver, canonical_sql
+from storage.silver import DATASETS, OBSERVATION_COLUMNS, SCHEMA, Silver, archive_rows, canonical_sql
 
 IGNORED = ('ingested_at', 'raw_b64')  # operational clock; bytes absent on the transport path (R03)
 
@@ -112,18 +114,33 @@ def run(contract_path, directory, ivy):
                                    'parser_rejects': len(bound.get('rejected') or []),
                                    'reject_reasons': sorted({r for _, r in bound.get('rejected') or []}),
                                    'violations': violations}
-        # ---- V2a: re-normalization of every stored row ---------------------------------------------
-        stored = frames['observations'].unionByName(frames['quarantine'])
-        bad = stored.rdd.mapPartitions(lambda p: _renormalize_partition(p, manifests)).collect()
-        renormalization = {'rows_checked': stored.count(), 'mismatch_count': len(bad),
+        # ---- V2a: index rows against Bronze; quarantine rows against their own stored source ---------------
+        from pyspark.sql import functions as F
+        worker = replace(settings, control_dsn='', catalog_password='')
+        derived = spark.createDataFrame(spark.sparkContext.parallelize(
+            sorted(manifests.values(), key=lambda m: m['file_version_id']), max(1, min(len(manifests), 64))).mapPartitions(
+                lambda part: archive_rows(part, worker, None)), SCHEMA).persist()
+        index = frames['observations']
+        compared = [c for c in OBSERVATION_COLUMNS if c not in IGNORED and c != 'row_id']
+        differs = F.array_compact(F.array(*[F.when(~F.col('o.' + c).eqNullSafe(F.col('b.' + c)), F.lit(c)) for c in compared]))
+        index_bad = (index.alias('o').join(derived.filter('rejection_reason IS NULL').alias('b'),
+                                           F.col('o.row_id') == F.col('b.row_id'), 'left')
+                     .select(F.col('o.dataset'), F.col('o.file_version_id'), F.col('o.row_number'),
+                             F.when(F.col('b.row_id').isNull(), F.array(F.lit('absent from Bronze re-derivation')))
+                             .otherwise(differs).alias('bad')).filter(F.size('bad') > 0).collect())
+        bad = [(r['dataset'], r['file_version_id'], r['row_number'], tuple(r['bad'])) for r in index_bad]
+        bad += frames['quarantine'].rdd.mapPartitions(lambda p: _renormalize_partition(p, manifests)).collect()
+        renormalization = {'rows_checked': index.count() + frames['quarantine'].count(), 'mismatch_count': len(bad),
                            'examples': [list(x[:3]) + [list(x[3])] for x in bad[:20]]}
-        # ---- V2b/V2c: canonical recomputation and occurrence invariant ------------------------------
-        frames['observations'].createOrReplaceTempView('reference_observations')
+        # ---- V2b/V2c: canonical recomputation over Bronze-derived full rows; occurrence invariant -----------
+        derived.join(index.select('row_id', F.col('ingested_at').alias('_at')), 'row_id') \
+            .withColumn('ingested_at', F.col('_at')).drop('_at').select(derived.columns) \
+            .createOrReplaceTempView('reference_observations')
         canonical = {}
         for name in DATASETS:
             table = frames[name];columns = table.columns
             recomputed = spark.sql(canonical_sql('reference_observations', name)).select(columns)
-            observed = frames['observations'].filter(f"dataset='{name}'")
+            observed = index.filter(f"dataset='{name}'")
             stats = spark.sql(f"""SELECT (SELECT count(*) FROM reference_observations WHERE dataset='{name}') obs""").first()
             occurrences = table.agg({'source_occurrences': 'sum'}).first()[0] or 0
             missing_keys = observed.join(table, 'business_key', 'left_anti').count()
@@ -132,6 +149,7 @@ def run(contract_path, directory, ivy):
                                'recomputed_not_stored': recomputed.exceptAll(table).count(),
                                'observations': stats['obs'], 'occurrence_sum': occurrences, 'missing_keys': missing_keys,
                                'status_counts': {r['status']: r['count'] for r in table.groupBy('status').count().collect()}}
+        derived.unpersist()
         gkg = frames['gkg'].filter("array_contains(quality_flags, 'RECORD_ID_REUSED')")
         identity = {'gkg_record_id_reused_rows': gkg.count(),
                     'gkg_record_ids_reused': gkg.select('gkg_record_id').distinct().count(),

@@ -2,6 +2,10 @@
 
 Status: working analytics specification for the accepted Candidate A baseline. Refine against implementation/reference tests; detection quality and performance remain unvalidated. Bounded M05 is implemented; [Phase 2 status](../modules/phase2.md) and the [verification/addendum](../../storage/docs/phase2-final-verification.md) distinguish numerical fixtures/real window checks from unqualified representative real historical scoring.
 
+> **B′ note (2026-12-11).** The metric definitions and the baseline and burst formulas here are **unchanged** under [ADR-008](../architecture/adr/ADR-008-continuous-slot-incremental-spark.md). Two things change:
+> - which windows count as degraded follows the window-scoped policy `m05-v2` ([ADR-007 §7](../architecture/adr/ADR-007-window-scoped-quality.md#7-accepted-policy-m05-v2-2026-12-11-normative));
+> - storage and serving follow `m05-v3`: sparse baseline and burst rows, and document evidence in drill-down tables instead of arrays ([window computation](../architecture/window_computation.md)).
+
 News analysts, media intelligence teams, geopolitical researchers, and monitoring organizations need to distinguish a real increase in news attention from normal fluctuations in publishing volume. The primary question is: **Which topics increased most strongly in the latest window relative to historical behavior?**
 
 The platform should return a ranked list containing topic/entity, window boundaries, current article count, share of coverage, expected count, absolute excess, relative lift, baseline support, score, source diversity, representative source identifiers, and data-completeness status. Users must be able to inspect the supporting country, category, time, and outlet distributions.

@@ -1,5 +1,7 @@
 # Phase 3 — Distributed stream processing
 
+> **Architecture status (2026-12-11).** This module documents the implemented M06 for frozen source inventories and bounded (`availableNow`) epochs. The accepted B′ target ([ADR-008](../architecture/adr/ADR-008-continuous-slot-incremental-spark.md)) replaces it with one long-running Structured Streaming application: key-scoped Silver, slot-incremental Gold, endpoint revisions and ledger-gated completeness. See the [data flow](../architecture/data_flow.md) and [window computation](../architecture/window_computation.md). Until cutover, the content below remains authoritative for the legacy path only.
+
 2026-11-29 identity integration supersedes the earlier preflight note below:
 durable producer fingerprints and M06 preflight use the shared `describe_topics`
 identity reader. Known IDs must match; a known ID becoming unavailable fails closed.
@@ -265,7 +267,7 @@ duplication, absent endpoint or unresolved mismatch.
 
 ## Required control and recovery contract
 
-Reuse [ownership/publication rules](../architecture/data_flow.md#writer-ownership-and-fencing)
+Reuse [ownership/publication rules](../architecture/data_flow.md#12-legacy-frozen-epoch-path-migration-and-experiments-only)
 and [existing recovery](../../storage/docs/recovery-and-consistency.md). Controls serve
 the processing workflow; no generalized scheduling service is planned.
 

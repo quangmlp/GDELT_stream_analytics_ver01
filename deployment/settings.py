@@ -15,6 +15,9 @@ SECRET_KEYS={
  'gdelt-clickhouse-reader':['password'],'gdelt-grafana':['password'],'gdelt-spark':['auth-secret'],
  # Dedicated least-privilege Grafana account used only by the verification Job.
  'gdelt-grafana-verifier':['username','password'],
+ # M09 telemetry: read-only PostgreSQL role, ClickHouse gdelt_ops writer, Grafana's gdelt_ops reader and the
+ # dedicated Grafana Viewer used only by the visibility probe (the verifier account stays verify-only).
+ 'gdelt-telemetry':['postgres-password','clickhouse-writer-password','clickhouse-reader-password','grafana-probe-password'],
  **{f'gdelt-object-{r}':['access-key','secret-key'] for r in ('admin','bronze','owner','worker','reader')},
  **{f'gdelt-{r}-tls':['ca.crt','tls.crt','tls.key'] for r in
     ('postgres','s3','clickhouse','grafana','kafka-server','kafka-producer','kafka-consumer','kafka-initializer')},
@@ -35,7 +38,10 @@ def validate(c):
     required={'deployment_id','namespace','context','kubernetes_version','cluster_dns','storage_class',
               'images','image_pull_secrets','node_selectors','storage','resources','kafka_cluster_id',
               'topic_prefix','topic_partitions','retention_hours','application_artifact','region'}
-    if set(c)!=required:raise ValueError('Configuration keys differ: '+','.join(sorted(set(c)^required)))
+    optional={'bronze_store','scratch'}
+    if set(c)-optional!=required:raise ValueError('Configuration keys differ: '+','.join(sorted((set(c)-optional)^required)))
+    if 'bronze_store' in c:bronze_store(c['bronze_store'])
+    if 'scratch' in c:scratch(c['scratch'])
     for field in ('deployment_id','namespace'):
         if not re.fullmatch('[a-z][a-z0-9-]{0,39}',c[field]):raise ValueError('Invalid '+field)
     if not c['context'] or c['context']=='REQUIRED':raise ValueError('Explicit kube context required')
@@ -79,6 +85,36 @@ def validate(c):
         raise ValueError('Initial worker envelope requires >=2 cores and 6Gi requested memory')
     if memory(c['resources']['driver']['requests']['memory'])<4*1024**3:
         raise ValueError('Initial driver envelope requires >=4Gi requested memory')
+
+
+SCRATCH_DEFAULT='8Gi'
+
+
+def scratch(s):
+    """Optional /work emptyDir sizeLimit per application component (default 8Gi). Rendered into the manifests, so an
+    image update keeps it (an out-of-band patch is reverted by the next apply)."""
+    if not isinstance(s,dict) or not s or set(s)-{'spark-master','spark-worker','driver'}:
+        raise ValueError('scratch maps spark-master, spark-worker or driver to a size')
+    for value in s.values():
+        if not isinstance(value,str) or not re.fullmatch('[1-9][0-9]*Gi',value) or int(value[:-2])>64:
+            raise ValueError('scratch sizes are whole Gi quantities from 1Gi to 64Gi')
+
+
+# ADR-005 (proposed): Bronze on GCS for a new deployment only. Absent means SeaweedFS Bronze (ADR-002).
+GSA_PATTERN=r'[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com'
+
+
+def bronze_store(b):
+    if not isinstance(b,dict) or set(b)!={'scheme','bucket','project','writer_gsa','reader_gsa','google_apis'}:
+        raise ValueError('bronze_store requires scheme, bucket, project, writer_gsa, reader_gsa and google_apis')
+    if b['scheme']!='gs':raise ValueError('bronze_store scheme must be gs')
+    if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]',b['bucket']) or b['bucket'].startswith('goog'):
+        raise ValueError('Invalid GCS bucket name')
+    if not re.fullmatch(r'[a-z][a-z0-9-]{4,28}[a-z0-9]',b['project']):raise ValueError('Invalid GCP project ID')
+    for key in ('writer_gsa','reader_gsa'):
+        if not re.fullmatch(GSA_PATTERN,b[key]):raise ValueError('Invalid Google service account: '+key)
+    if b['writer_gsa']==b['reader_gsa']:raise ValueError('Bronze writer and reader identities must differ')
+    if b['google_apis'] not in ('private','public'):raise ValueError('google_apis must be private or public')
 
 
 def cpu(value):

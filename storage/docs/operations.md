@@ -222,6 +222,35 @@ python -m storage release-owner canonical OWNER_TOKEN --previous-owner-stopped
 
 The command changes the matching marker to STOPPED; it does not stop tasks, erase unknown commits, repair receipts, upload manifests or make a batch READY. Wrong/stale tokens fail. For Kafka use the inspected `publication:<id>` key/token and ingestion SQL identity. After release, retry the same batch/namespace only when artifact and commit evidence permit; unresolved Kafka sends follow the epoch procedure above. Never invent a new operation ID to hide uncertainty. There is no safe generic rollback that restores RUNNING after new work starts.
 
+### Reconcile an UNRESOLVED Silver operation
+
+An operation becomes `UNRESOLVED` when a Silver step fails between being marked RUNNING and recording its receipt.
+A retry of the same operation already adopts a commit that carries the operation's snapshot properties. Without such
+evidence, it refuses ("Unknown commit lacks snapshot evidence"). `reconcile-operation` decides that case from
+durable Iceberg metadata only (`storage/reconcile.py`).
+
+**Who and when.** The canonical operator identity (`M04_CANONICAL_DSN`), after the writer is proven stopped and its
+owner marker released (above). `--apply` takes the canonical owner itself, so it refuses while any writer holds it.
+The ingestion, worker and reader roles can't apply it: they have no write access to `operations` or the `canonical`
+owner marker.
+
+```bash
+python -m storage reconcile-operation OPERATION_ID            # report: outcome, reasons; changes nothing
+python -m storage reconcile-operation OPERATION_ID --apply    # only a proven outcome; then rerun the same batch/namespace
+```
+
+| Outcome | Proof (for the UNRESOLVED step's table) | Effect of `--apply` |
+|---|---|---|
+| `COMMITTED` | Exactly one snapshot carries this operation and step, with the same input digest; it is on the lineage and is the current snapshot | `UNRESOLVED → FAILED` (retryable). The rerun adopts the commit after its desired-state check; it doesn't write again |
+| `NOT_COMMITTED` | No snapshot anywhere carries it. The table has the same UUID and is still at its pre-operation snapshot. The metadata log reaches back to the operation's start and shows no other current snapshot since then | `UNRESOLVED → FAILED`. The rerun executes the step |
+| `AMBIGUOUS` | Anything else: a tagged snapshot rolled back or followed by other commits; a different input; several tags; a table that changed without evidence; a commit later expired; truncated history; a replaced table; earlier receipts off the lineage; records without pre-operation evidence | Nothing. The operation stays `UNRESOLVED` and the reasons name the missing or contradictory evidence. Escalate; never delete data or receipts to pass the guard |
+
+`FAILED` is still an unfinished operation: the global guard keeps refusing every other canonical write until the same
+operation is rerun to `COMPLETE`. Reconciliation never marks `COMPLETE`, writes receipts or touches other operations.
+Repeating it is a no-op (`NOT_UNRESOLVED`).
+Don't expire snapshots or roll back tables in a namespace that has an UNRESOLVED operation: either removes the evidence
+the proof needs, and the operation then stays AMBIGUOUS.
+
 ### Resolve a reviewed source-version conflict
 
 Use `resolve-source` only after reviewing which content version should be canonical. Obtain the selected registered version from `inspect sources`, retain both variants and explain the evidence:
@@ -231,6 +260,12 @@ python -m storage resolve-source SELECTED_VERSION_ID --reason 'Reviewed source e
 python -m storage inspect sources
 python -m storage inspect dirty
 ```
+
+**Who.** The canonical operator identity (`M04_CANONICAL_DSN`), as the CLI selects. The resolution updates existing
+`sources` rows only (`Control.update`, needing UPDATE, which the canonical role has; it never inserts) and records the
+rebuild requirement in `dirty`. The ingestion and worker roles are refused, which the 2026-12-12 reconciliation
+qualification verified. No schema-owner privileges are needed. Before 2026-12-12 the resolution used an upsert, which
+also needed INSERT on `sources`, so no runtime role could complete it.
 
 This **records the selected version and invalidates dependent canonical work**; expect `requires_isolated_rebuild=true` in CLI output and dirty rebuild evidence. It does not delete observations, rewrite old frozen batches or complete the rebuild. If further canonical writes are blocked, perform/validate an isolated rebuild and reviewed activation. There is no automatic conflict-resolution policy.
 

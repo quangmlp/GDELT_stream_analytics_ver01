@@ -5,6 +5,11 @@
 - Decision owner: project owner/user.
 - Approval evidence: the owner explicitly instructed, “Use Candidate A (Spark hybrid) as the approved working baseline,” to close Phase 0 and begin the Phase 1 transition.
 - History: this record was previously Proposed during architecture discovery. Acceptance records architectural direction; it does not assert that prototypes or experiments passed.
+- Refined by: [ADR-008](ADR-008-continuous-slot-incremental-spark.md) (2026-12-11).
+  - The Spark hybrid engine choice stands.
+  - ADR-008 fixes the target processing model: continuous slot-incremental Structured Streaming, with separate batch
+    applications for history.
+  - It also fixes the target storage: Iceberg on GCS.
 
 ## Context
 

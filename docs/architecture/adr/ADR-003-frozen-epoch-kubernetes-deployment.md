@@ -1,7 +1,17 @@
 # ADR-003: Kubernetes deployment with explicit frozen epochs
 
-- Status: **Accepted** (2026-12-09). The original proposal text below is unchanged;
-  the heading "Proposed decision" is kept for history.
+- Status: **Superseded as the live processing model** by
+  [ADR-008](ADR-008-continuous-slot-incremental-spark.md) (2026-12-11). Accepted 2026-12-09.
+  - **No longer normative for live processing:**
+    - frozen cumulative epochs;
+    - per-epoch Silver namespaces;
+    - the epoch chain of manual Jobs;
+    - in-line reference rebuilds;
+    - whole-generation serving.
+  - Frozen epochs stay available for migration, experiments and the legacy attempt-9 deployment until B′ passes
+    qualification (ADR-008 A2).
+  - **Still valid as deployment facts:** GKE, Spark Standalone on Kubernetes, and Amendment 1 (guarded image update).
+  - The original text below is unchanged, and the heading "Proposed decision" is kept for history.
 - Date: 2026-12-04 (proposed); 2026-12-09 (accepted).
 - Decision owner: project owner/user.
 - Approval evidence: in the 2026-12-07/08 sessions the owner approved cloud provisioning
@@ -97,3 +107,33 @@ remain governed by their own acceptance criteria and status in
 `docs/planning/minimum_cloud_implementation.md` §8, where Stage A is still **OPEN**.
 ADR-004 changes the validation and identity contracts used within this architecture.
 
+
+## Amendment 1 — guarded in-place application-image update (accepted 2026-12-09)
+
+**Context.** Stage C needs new deployment code on the live deployment (attempt 8). `apply`
+refuses any change to the namespace's configuration fingerprint ("explicit reviewed
+update required"). The only previous path was retiring the deployment, which would
+delete its volumes and active publication.
+
+**Decision.** Add one narrow, reviewed update path: `deployment update-image`.
+- **What may change:** only `images.application`. The processing artifact
+  (`application_artifact`) must stay equal, so every frozen epoch's contract remains
+  valid under the new image. Any other configuration change still requires a new
+  deployment.
+- **Proof of what is running:** the live configuration record (ConfigMap
+  `gdelt-config`) must match the namespace fingerprint and deployment label.
+- **Rendered change:** limited to the namespace annotation, `gdelt-config`,
+  `spark-master` and `spark-workers`.
+- **Quiescence:** no unresolved Job and no running Job pod.
+- **Execution:** apply only those objects; the master recreates; workers (OnDelete)
+  are replaced one at a time, and required anti-affinity keeps them on separate
+  nodes. Worker registration is confirmed afterwards with the probe Job.
+
+**Consequences.**
+- Services, volumes, data, topics, checkpoints and publications are untouched.
+- Evidence of earlier runs records the earlier image; later runs record the new one.
+  `collect` shows both.
+- Frozen epochs stay bound to their processing artifact, never to an image tag.
+
+**Approval evidence.** Owner choice "Add guarded image update" during Stage C planning
+(2026-12-09), with the bounded live acquisition window for C1.

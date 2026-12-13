@@ -30,6 +30,8 @@ def main():
     running.add_argument('--ivy',default='.local-data/phase3/ivy')
     running.add_argument('--seconds',type=float);running.add_argument('--available-now',action='store_true')
     running.add_argument('--clock-file');running.add_argument('--timer-interval',type=float,default=60)
+    running.add_argument('--gold-mode',choices=('per-batch','epoch'),default='per-batch',
+                         help="'epoch': frozen epoch, Silver per micro-batch then Gold once (ADR-006 option A)")
     running.add_argument('--fault',choices=('SILVER:COMMITTED:observations','AFTER_SILVER','COMPLETION_PLANNED',
                                           'GOLD:windows','GOLD:accepted','TIMER_PLANNED'))
     cloning=sub.add_parser('clone-run',help='Freeze compatible input inventory in a new isolated execution contract')
@@ -62,7 +64,7 @@ def main():
     elif args.command=='run':
         from .streaming.runtime import run
         run(args.contract,args.directory,args.ivy,seconds=args.seconds,available_now=args.available_now,
-            clock_file=args.clock_file,timer_interval=args.timer_interval,fault_stage=args.fault)
+            clock_file=args.clock_file,timer_interval=args.timer_interval,fault_stage=args.fault,gold_mode=args.gold_mode)
     elif args.command=='clone-run':
         from .experiments import clone
         print(clone(args.source_contract,args.directory,training=args.training_correction))

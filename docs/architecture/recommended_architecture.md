@@ -1,51 +1,112 @@
-# Working architecture baseline
+# Architecture baseline: B′ continuous slot-incremental Spark
 
-**Candidate A is accepted under [ADR-001](adr/ADR-001-spark-hybrid-baseline.md); Phase 0 is complete.** This document summarizes the current architecture and conditional choices. The [roadmap](../planning/development_roadmap.md) owns implementation order. Candidate B remains in the [historical candidates/comparison](architecture_candidates.md), not an active workstream.
+**Status:** target architecture, accepted under [ADR-008](adr/ADR-008-continuous-slot-incremental-spark.md)
+(2026-12-11). It refines the Spark hybrid of [ADR-001](adr/ADR-001-spark-hybrid-baseline.md).
 
-## Baseline components and flow
+- **Implementation has not started.** The running attempt-9 deployment still uses the legacy frozen-epoch model
+  ([ADR-003](adr/ADR-003-frozen-epoch-kubernetes-deployment.md), now superseded for live processing) until B′ passes
+  qualification.
+- No latency or throughput figure in this document is a measured B′ result.
+- The pre-B′ (Candidate A) version of this document is in Git at commit `2c4a751`. The decision index is the
+  [ADR index](adr/README.md).
 
-GDELT files → immutable Bronze archives → Kafka transport/replay → Spark batch/Structured Streaming → canonical Silver and versioned Gold → rebuildable analytical serving/dashboard. Historical bulk processing can read Bronze directly; Kafka retention is not the archive. Keep monitoring and configuration portability with each module.
+## 1. Target data paths
 
-| Responsibility | Working baseline |
-| --- | --- |
-| Ingestion/data | Events, Mentions and GKG; source/feed identity and working inclusion rules in the [data contract](../data/preliminary_data_model.md) |
-| Compute | Shared Spark transformations; bounded batch/reference functions inside streaming micro-batches |
-| Windows | Exact 15m/1h/24h rolling views, initially bounded recomputation; [window document](window_computation.md) owns the algorithm/cost model |
-| Historical storage | Prototype application-append-only Bronze under [ADR-002](adr/ADR-002-prototype-bronze-append-only.md); implemented Parquet/Iceberg Silver/Gold with PostgreSQL JDBC catalog |
-| Coordination | One canonical commit owner initially; staged workers, complete-generation acceptance and ordered serving activation; [data flow](data_flow.md) owns details |
-| Serving/monitoring | ClickHouse serving projection, Grafana dashboard and Prometheus metrics as the current design; validate with their modules |
-| Deployment | Small local sessions first; actual multi-node Kubernetes/cloud processing and storage later |
+```text
+LIVE (critical path, always running)
 
-## Conditional choices and validation work
+ GDELT lastupdate*.txt (poll) / masterfilelist* (gap recovery)
+   │
+   ▼
+ Ingest service ──► Bronze on GCS (create-only, Workload Identity)
+   │  publish rows (idempotent producer, acks=all)      slot ledger + cursor (PostgreSQL)
+   ▼                                   ▲ completion markers               ▲ consumed / dirty
+ Kafka (events / mentions / gkg topics)                                    │
+   ▼                                                                       │
+ Spark Structured Streaming (ONE long-running application; persistent checkpoint)
+   foreachBatch: Silver (key-scoped canonical) → Gold cells → endpoint Gold (per width)
+                 → ClickHouse revision rows → release row
+   │  Iceberg Silver/Gold on GCS (PostgreSQL JDBC catalog)
+   ▼
+ ClickHouse (endpoint revisions, evidence, releases) ◄── Grafana (released views only)
 
-The selected local Spark/Iceberg/PostgreSQL JDBC/SeaweedFS paths have executed compatibility and bounded pipeline evidence. The [Phase 2 overview](../modules/phase2.md) links the [verification/addendum](../../storage/docs/phase2-final-verification.md), including durable coverage and bounded repair results. Original [compatibility cases](../planning/storage_compatibility_prototype.md) remain requirements: full restore, broader fault/maintenance, runtime-artifact provenance and resource qualification are not established by passing local fixtures.
+HISTORICAL / OFF-PATH
 
-Start with bounded recomputation. Exact 15m aggregate/membership cells and native state optimizations remain optional until [Experiment 2A](../planning/experiment_plan.md#experiment-2a--bounded-recomputation-cost-and-15m-optimization) shows a useful improvement with the same correctness. H1–H7 remain provisional experiment hypotheses, not measured SLOs. Do not build Candidate B in parallel or select additional products during Phase 1.
+ Bronze on GCS ──► Spark batch applications ──► the same Iceberg Silver/Gold
+                   (bootstrap completes BEFORE live streaming starts; serialized writer)
+ Reconciliation: periodic full single-pass oracle (Gold.compute) vs released revisions
+ Maintenance: Iceberg compaction / snapshot expiry; ClickHouse revision clean-up
+```
 
-Structured Streaming/custom publication, Kafka and ClickHouse do not together establish exactly-once processing automatically. Canonical retry safety, pending/unknown commits, ownership/fencing and serving visibility require module-level failure tests. Preserve snapshot/offset/version evidence before claiming recovery semantics.
+**What runs where:**
+- Historical bulk processing reads Bronze directly; Kafka retention is not the archive.
+- Incremental data always travels through Kafka.
+- There is one durable Silver namespace per domain and one long-running streaming application.
+- Historical batch applications write the same tables, serialized with the live writer (see
+  [data flow §6](data_flow.md#6-historical-bootstrap-and-live-handoff)).
 
-## Provisional resource estimates
+## 2. Component roles
 
-These are retained planning estimates, not measured requirements or available allocations. User-reported physical RAM is approximately 6.6 GiB; CPU, free disk and final infrastructure remain unverified.
+| Component | Role in B′ | Not responsible for |
+|---|---|---|
+| Ingest service | Polls `lastupdate.txt` / `lastupdate-translation.txt`; recovers gaps through the existing `masterfilelist` cache; downloads, validates and writes Bronze; publishes rows; writes completion markers | Analytical completeness |
+| Bronze (GCS) | Immutable original ZIPs and manifests (create-only, [ADR-005](adr/ADR-005-bronze-on-gcs.md)) | Table state |
+| Kafka | Incremental transport and bounded replay within retention | Long-term archive; completion proof on its own |
+| PostgreSQL | Iceberg JDBC catalog; slot ledger (source versions, expected counts, per-partition offsets, consumed state); publisher cursor; dirty-endpoint queue | News payloads; analytical results |
+| Spark Structured Streaming | Live Silver, Gold cells, endpoint Gold and serving publication, in one ordered `foreachBatch` | History bootstrap |
+| Spark batch | Historical bootstrap from Bronze; periodic reconciliation oracle; Iceberg maintenance | Live freshness |
+| Iceberg on GCS | Silver and Gold tables, per-table atomic commits, snapshot provenance | Multi-table transactions |
+| ClickHouse | Serving projection: complete endpoint revisions, evidence, releases, `released_*` views | Analytical logic |
+| Grafana | Read-only dashboards over released views; operational dashboards over `gdelt_ops` | Metric computation |
+| GKE | Distributed execution: Spark workers on separate nodes, persistent volumes | — |
 
-### Minimum local development
+**Legacy:** SeaweedFS holds legacy Iceberg data for the frozen-epoch path only. It is retired after GCS Iceberg
+qualification and migration (ADR-008 A15/A16). It is **not** target storage.
 
-The first parser uses only local rows/fixtures and Python; it requires no always-running services. Later, start one small boundary at a time. Previous indicative application-RAM estimates are 1.5–2.5 GiB for local Spark batch, 0.8–1.4 GiB for Kafka plus producer/consumer, 2.2–3.8 GiB for Spark plus object endpoint/catalog, and 1–2 GiB for small serving/dashboard fixtures. Verify actual RSS and host headroom rather than treating these estimates as limits that will work.
+## 3. Technology decisions (ADR-008)
 
-Allow for runtimes/images, retained samples and scratch separately; check actual free disk before large retrieval. Swap does not substitute for memory in experiments. Do not attempt the complete stack on the laptop merely to demonstrate integration.
+- Spark Structured Streaming, not Flink.
+- No dual-sink analytical path.
+- No Gold logic in ClickHouse.
+- No new technologies without a demonstrated requirement.
 
-### Recommended distributed deployment and final experiments
+## 4. Deployment principles
 
-A retained starting scenario is three workers of about 4 vCPU/16 GiB each, plus control-plane capacity, with roughly 0.8–1.5 TiB aggregate disk before replication/retention overhead is allocated. A smaller three-host 8 GiB/host pilot can establish placement/restart behavior on a small corpus. These scenarios are unverified and do not promise throughput.
+- Single replicas are acceptable where the coursework doesn't require high availability.
+- Distributed computation is shown by Spark workers on separate Kubernetes nodes.
+- Spark checkpoints and operational state persist across pod replacement: a persistent volume, or GCS after
+  qualification. Ephemeral driver-local storage is never used for recovery.
+- History is separated from live processing. The bootstrap completes before live streaming starts. There is no
+  concurrent historical writer to the live Silver namespace without an explicit coordination design.
+- **No additional node pool without measured resource contention.** The current cluster is 2 × e2-standard-4, with
+  CPU requests at about 81–91% of allocatable.
 
-Calculate physical disk from replicated Bronze/Silver/Gold, retained Kafka log, serving copies, shuffle, checkpoints and headroom. Do not count replicas or duplicate replay as unique processed data. Size the final corpus/workers from ingestion/storage measurements. University or existing multi-host resources are possible paths; access/funding is not confirmed. A single-host Kubernetes simulation does not establish independent failure domains or horizontal scaling.
+## 5. Analytical contracts (summary)
 
-## Risks to revisit during implementation
+| Contract | Content | Owner document |
+|---|---|---|
+| Windows | UTC half-open `[E − w, E)`, w ∈ {15 min, 1 h, 24 h}, ends every 15 min. Each width is published independently | [Window computation](window_computation.md) |
+| Distinct counts | Exact. Per-quarter occurrences with the gap algorithm; no approximation | [Window computation](window_computation.md) |
+| Quality | `m05-v2`, window-scoped | [ADR-007 §7](adr/ADR-007-window-scoped-quality.md#7-accepted-policy-m05-v2-2026-12-11-normative) |
+| Output | `m05-v3`: sparse baselines and bursts, no URL arrays in window rows, per-quarter evidence | [Window computation](window_computation.md), [data model](../data/preliminary_data_model.md#b-layer-contracts-target) |
+| Serving | Complete endpoint revisions with release-gated visibility | [Phase 4 serving contract](../modules/phase4.md#b-target-serving-contract-m05-v3) |
+| Formulas | `m05-v1` metric definitions, 28-day same-time-of-day baselines, support 7, count 10, excess 5, epsilon and sigma floor 1e-4 — **unchanged** | [Analytics specification](../project/business_problem.md) |
 
-- Actual main/translingual overlap, schema/encoding anomalies and document/entity ambiguities.
-- Repeated 24h scans, exact distinct memberships, skew and commit-owner queue/repair costs.
-- Storage/catalog/checkpoint compatibility, metadata restore and unknown commit outcomes.
-- Failover availability and consistent serving activation, especially when replicas are added.
-- Final distributed capacity/budget and the measured interval needed for the volume target.
+## 6. Performance objective
 
-These are implementation/validation work, not reasons to reopen Phase 0 or require another exit checklist. Significant baseline changes use follow-on ADRs; routine parsing/configuration details are resolved with source evidence and tests.
+**Project SLO (ADR-008 A19): source-ready-to-dashboard p95 ≤ 120 s, measured per width.**
+- This is a project-level objective. The coursework does not set a numeric latency SLA.
+- It is **not demonstrated**. The withdrawn 102-second engineering budget is not evidence.
+- Definitions and the qualification protocol are in the
+  [experiment plan](../planning/experiment_plan.md#b-latency-and-qualification-protocol).
+
+## 7. Open gates
+
+These need measurement, not redesign. Each is tracked in the [roadmap](../planning/development_roadmap.md#b-migration-plan):
+- Iceberg on GCS (GCSFileIO and Workload Identity) qualification;
+- Silver probe and merge-on-read cost;
+- exact 24-hour Gold time and output size;
+- ClickHouse publication time and bytes per day;
+- the occurrence repeat rate;
+- rejected-row slot attribution (ADR-007 §7.5);
+- Kafka and ClickHouse capacity (each PVC is 10 Gi).

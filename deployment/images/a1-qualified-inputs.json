@@ -1,9 +1,9 @@
 {
   "apt_snapshot": "20261203T000000Z",
-  "assessment": "QUALIFIED WITH LIMITATIONS",
+  "assessment": "LOCAL KITS PASSED AT 3be1e78 (storage, Spark, initializer); NOT PUSHED, NOT DEPLOYED, NOT ACCEPTED",
   "base_image": "ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c",
   "bridge_sha256": "ccf38a253097d8e191d7ecbc55f9ee86a44f3d70ab1ebe09827c8d8ef1726314",
-  "build_manifest_sha256": "f60e3160fd0b0cc70c08d24f72171f08a0f9a3a37c9d903e94e90dddb7c8dc50",
+  "build_manifest_sha256": "963f1bde81a3b35cb9003561b8030292748628ca49fafdf490a7e38952a01ee0",
   "ca_bootstrap": {
     "filename": "pool/main/c/ca-certificates/ca-certificates_20260223_all.deb",
     "index_sha256": "ed9ac41cb263efaecc5a06a0742dc56570e2fb5ff94c4f2e4b2fbdcddd73cf24",
@@ -107,7 +107,7 @@
       "verification": "upstream-byte-stream-sha256"
     }
   ],
-  "date": "2026-12-04",
+  "date": "2026-12-09",
   "downloaded_wheels": [
     {
       "filename": "boto3-1.40.61-py3-none-any.whl",
@@ -258,20 +258,210 @@
       "sha256": "708e7481cc80179af0e556bbf0cc00b8444c7321e2700b8d8580231d13017248",
       "source_url": "https://files.pythonhosted.org/packages/0b/2c/87f3254fd8ffd29e4c02732eee68a83a1d3c346ae39bc6822dcbcb697f2b/wheel-0.45.1-py3-none-any.whl",
       "version": "0.45.1"
+    },
+    {
+      "filename": "certifi-2026.11.20-py3-none-any.whl",
+      "metadata_sha256": "6959a4fa5a31855d093cdd90f5724ea5403dbdcec1402b4b4f00a6825dfdd5f7",
+      "metadata_url": "https://pypi.org/pypi/certifi/2026.11.20/json",
+      "project": "certifi",
+      "purpose": "runtime",
+      "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+      "source_url": "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl",
+      "version": "2026.11.20"
+    },
+    {
+      "filename": "cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "metadata_sha256": "2255e530e3f80593a354e3d84a29966924d0e10309d1e3a6d50f845ab7d8df66",
+      "metadata_url": "https://pypi.org/pypi/cffi/2.1.1/json",
+      "project": "cffi",
+      "purpose": "runtime",
+      "sha256": "b0431303acaea1089ad4b3e9ce4e6518193def1118d4073ca848635ee4ea2e96",
+      "source_url": "https://files.pythonhosted.org/packages/e9/02/4e7d553a7ac4b4238b38b3c1b80d486e9d4436f8d2acbf87a0997fe3f402/cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "version": "2.1.1"
+    },
+    {
+      "filename": "charset_normalizer-3.5.3-cp314-cp314-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "metadata_sha256": "d21167f429cd9fe4d65ee4cec6da2c12c46d827d6856d57e55957be0ee1a9fa8",
+      "metadata_url": "https://pypi.org/pypi/charset_normalizer/3.5.3/json",
+      "project": "charset-normalizer",
+      "purpose": "runtime",
+      "sha256": "ee9de080e8d6221bbe4ba2667367b1cee0f47a53f60ffc5e431b698cd2f2b214",
+      "source_url": "https://files.pythonhosted.org/packages/aa/a8/0fed9cde3b8197c99b0981bc53ee7f84cc38a3805a4c5f1c1003cda50588/charset_normalizer-3.5.3-cp314-cp314-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "version": "3.5.3"
+    },
+    {
+      "filename": "cryptography-51.0.1-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "metadata_sha256": "53f651e6247078b4b1588591b02e090fb6c1155ddbfd29e8c128228af9cec30b",
+      "metadata_url": "https://pypi.org/pypi/cryptography/51.0.1/json",
+      "project": "cryptography",
+      "purpose": "runtime",
+      "sha256": "aed7bd2c5880af4e8dca50e56433c2f796a024fd6320f6eec904e228fccecae9",
+      "source_url": "https://files.pythonhosted.org/packages/58/f5/f32332f6ed7c4938c234a69c8a67bb6392fc9923374a7ebc05a405f96d4b/cryptography-51.0.1-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "version": "51.0.1"
+    },
+    {
+      "filename": "google_api_core-2.46.0-py3-none-any.whl",
+      "metadata_sha256": "62ea8452ec9a127ba9290bcb7548f43f8328cfe1fd54796257e177c7bd4d7b30",
+      "metadata_url": "https://pypi.org/pypi/google_api_core/2.46.0/json",
+      "project": "google-api-core",
+      "purpose": "runtime",
+      "sha256": "3c2772e27f3712a1df05a788eb2728dd1d84363a02f0aaf8ef27d48efd49afed",
+      "source_url": "https://files.pythonhosted.org/packages/16/69/babf615404323232b443a06a51e97fe7707d11d36347cb3b55b1a1d29693/google_api_core-2.46.0-py3-none-any.whl",
+      "version": "2.46.0"
+    },
+    {
+      "filename": "google_auth-2.63.4-py3-none-any.whl",
+      "metadata_sha256": "5e7cc0bf6649a44e1e98ebd35fc1a8edc99d98f68014548871d9b8ebd2a5b9fb",
+      "metadata_url": "https://pypi.org/pypi/google_auth/2.63.4/json",
+      "project": "google-auth",
+      "purpose": "runtime",
+      "sha256": "9d8b9b1601b836645c6a98d64a04bfff435025753574f83d4bce9f228a8c0a62",
+      "source_url": "https://files.pythonhosted.org/packages/7d/7b/6583b9f46ac3b9f359445d5ce1fee773ed4ed106acb098743cf6f19561a9/google_auth-2.63.4-py3-none-any.whl",
+      "version": "2.63.4"
+    },
+    {
+      "filename": "google_cloud_core-2.9.0-py3-none-any.whl",
+      "metadata_sha256": "0b6e16415a1e1407c6f906b5071e44d87a6cbfefeafc32164c5d310200be18ba",
+      "metadata_url": "https://pypi.org/pypi/google_cloud_core/2.9.0/json",
+      "project": "google-cloud-core",
+      "purpose": "runtime",
+      "sha256": "c0aac6c608d7761db02df928ed3db62ccb3cfdcd57aa41e60a641296b3ce241a",
+      "source_url": "https://files.pythonhosted.org/packages/b0/8a/719729f56615fe3bf3700a6c939f8582dc607218045001bfb3fef0d5a15a/google_cloud_core-2.9.0-py3-none-any.whl",
+      "version": "2.9.0"
+    },
+    {
+      "filename": "google_cloud_storage-3.18.0-py3-none-any.whl",
+      "metadata_sha256": "b0d0bb9befd2a6a7dabe9369ea2eca4364bc28ceb4beceea653d14ed35efc658",
+      "metadata_url": "https://pypi.org/pypi/google_cloud_storage/3.18.0/json",
+      "project": "google-cloud-storage",
+      "purpose": "runtime",
+      "sha256": "db1e3978b83976d63a1185a35ec337961cd71f0588c008cc0ae6afab574a4173",
+      "source_url": "https://files.pythonhosted.org/packages/50/1f/3e400362258b259a9104ae71f8d51d0494011621f18bcc46ecbcf1de7f87/google_cloud_storage-3.18.0-py3-none-any.whl",
+      "version": "3.18.0"
+    },
+    {
+      "filename": "google_crc32c-1.9.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "metadata_sha256": "f75735c14a549e72c6c0dd7d9a4b0f54051b89a5dd489ddb8fd54d4d80c41f7a",
+      "metadata_url": "https://pypi.org/pypi/google_crc32c/1.9.1/json",
+      "project": "google-crc32c",
+      "purpose": "runtime",
+      "sha256": "73278004e4fb79774b8e4e6d15146c8ae917aa463280204b5995013e80361bbe",
+      "source_url": "https://files.pythonhosted.org/packages/97/e1/7a142e8e1db0133b7cb0bf2d7bbfdcfba3c8af4bc7d5abf5d44e625b2dda/google_crc32c-1.9.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "version": "1.9.1"
+    },
+    {
+      "filename": "google_resumable_media-2.11.0-py3-none-any.whl",
+      "metadata_sha256": "4c0757233c31cf32fe48ed81c7e1d9b5436f0c07abc1d4a9c75f821598053fdf",
+      "metadata_url": "https://pypi.org/pypi/google_resumable_media/2.11.0/json",
+      "project": "google-resumable-media",
+      "purpose": "runtime",
+      "sha256": "f43d15e6a7f818f762eaead0f369c551f8275a4179c9d6225d0d259f49b87b5d",
+      "source_url": "https://files.pythonhosted.org/packages/5e/2e/4f0a152f2e576e496f31ba1c3c62ed174a8878d06008916a7edc58b1bb28/google_resumable_media-2.11.0-py3-none-any.whl",
+      "version": "2.11.0"
+    },
+    {
+      "filename": "googleapis_common_protos-1.76.0-py3-none-any.whl",
+      "metadata_sha256": "8cfc482da332e6261e7da1152084bd46eda6f2d1df8ff8c08f3de84c6ca2f71d",
+      "metadata_url": "https://pypi.org/pypi/googleapis_common_protos/1.76.0/json",
+      "project": "googleapis-common-protos",
+      "purpose": "runtime",
+      "sha256": "59e13344a9f3651aa201a03e2bee815a3bf43a4baf1f9ff8a9b62a840ce25fac",
+      "source_url": "https://files.pythonhosted.org/packages/05/6d/78dc67a9e779e594b49bf62604034d3a6aa428a55afc729cafda4b7333e1/googleapis_common_protos-1.76.0-py3-none-any.whl",
+      "version": "1.76.0"
+    },
+    {
+      "filename": "idna-3.21-py3-none-any.whl",
+      "metadata_sha256": "99ac4bd84e6ed71f1f0e44c4155843432c1b4ecc85027afa3c49884363f712cd",
+      "metadata_url": "https://pypi.org/pypi/idna/3.21/json",
+      "project": "idna",
+      "purpose": "runtime",
+      "sha256": "387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7",
+      "source_url": "https://files.pythonhosted.org/packages/1a/b2/3b613e8a32f9de30d202ae40031f4946248eb716797a3ecb4fc9d9610ef5/idna-3.21-py3-none-any.whl",
+      "version": "3.21"
+    },
+    {
+      "filename": "opentelemetry_api-1.46.1-py3-none-any.whl",
+      "metadata_sha256": "0fcc205cbd6536a6fa297b27988f3fddf4bef527a42567bf8cf7b51e80f28845",
+      "metadata_url": "https://pypi.org/pypi/opentelemetry_api/1.46.1/json",
+      "project": "opentelemetry-api",
+      "purpose": "runtime",
+      "sha256": "d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5",
+      "source_url": "https://files.pythonhosted.org/packages/f1/f0/20152aa78eaed1f3546b5ab5694084370244c562f930f74c4ad8a31170dd/opentelemetry_api-1.46.1-py3-none-any.whl",
+      "version": "1.46.1"
+    },
+    {
+      "filename": "proto_plus-1.29.0-py3-none-any.whl",
+      "metadata_sha256": "b2829a291ed5ac2f345f5e5d6824ed043063d7576b46a1e0f2773c23619e40f8",
+      "metadata_url": "https://pypi.org/pypi/proto_plus/1.29.0/json",
+      "project": "proto-plus",
+      "purpose": "runtime",
+      "sha256": "8acd070469a7aaf43f440b022ef9757c8cac1a9f866e933f59ae98669ddc6c8b",
+      "source_url": "https://files.pythonhosted.org/packages/b1/05/a3ef5b1161498e7b5a2a60288a9cf41b9149e94555423a43ec536737ac1a/proto_plus-1.29.0-py3-none-any.whl",
+      "version": "1.29.0"
+    },
+    {
+      "filename": "protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
+      "metadata_sha256": "acbf8202bd6c0cd7a3696119fba973fc57daf378a832301061f748fc00a4ebca",
+      "metadata_url": "https://pypi.org/pypi/protobuf/7.37.0/json",
+      "project": "protobuf",
+      "purpose": "runtime",
+      "sha256": "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7",
+      "source_url": "https://files.pythonhosted.org/packages/ab/dd/0bc7e56284e996545738a7b59fd96c41ace162f6f542aa6a9ddf6e55f670/protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
+      "version": "7.37.0"
+    },
+    {
+      "filename": "pyasn1-0.6.5-py3-none-any.whl",
+      "metadata_sha256": "140e8b5c4cad5e5551b1244f4c096f5e32f0ec404cce5be294c5996b8befbbf9",
+      "metadata_url": "https://pypi.org/pypi/pyasn1/0.6.5/json",
+      "project": "pyasn1",
+      "purpose": "runtime",
+      "sha256": "4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587",
+      "source_url": "https://files.pythonhosted.org/packages/19/1f/3eefd5c84c35cae44549ce1c7f7e58f7945b34f5a6bce07a135438522073/pyasn1-0.6.5-py3-none-any.whl",
+      "version": "0.6.5"
+    },
+    {
+      "filename": "pyasn1_modules-0.4.2-py3-none-any.whl",
+      "metadata_sha256": "5176a4663fb2345b3a0cd53e6d72d541fab642ed1ad815b1224c124f8287cc8e",
+      "metadata_url": "https://pypi.org/pypi/pyasn1_modules/0.4.2/json",
+      "project": "pyasn1-modules",
+      "purpose": "runtime",
+      "sha256": "29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a",
+      "source_url": "https://files.pythonhosted.org/packages/47/8d/d529b5d697919ba8c11ad626e835d4039be708a35b0d22de83a269a6682c/pyasn1_modules-0.4.2-py3-none-any.whl",
+      "version": "0.4.2"
+    },
+    {
+      "filename": "pycparser-3.12-py3-none-any.whl",
+      "metadata_sha256": "e919b291615d54a2328a0da6128cd9d95601ad04d27cec48eeb75e0d57c3b6ad",
+      "metadata_url": "https://pypi.org/pypi/pycparser/3.12/json",
+      "project": "pycparser",
+      "purpose": "runtime",
+      "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+      "source_url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+      "version": "3.12"
+    },
+    {
+      "filename": "requests-2.34.2-py3-none-any.whl",
+      "metadata_sha256": "8622e50ffd295ed759ec793f2a009172a4ed0204bbc5e948de23111bc3d2aeae",
+      "metadata_url": "https://pypi.org/pypi/requests/2.34.2/json",
+      "project": "requests",
+      "purpose": "runtime",
+      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+      "source_url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+      "version": "2.34.2"
     }
   ],
-  "evidence_root": ".local-data/deployment/a1-qualification-20261204",
+  "evidence_root": ".local-data/hardening-20261209/c1/a1",
   "fingerprinted_jars": 302,
   "image": {
-    "configuration_digest": "sha256:18b1632c679fb83772dce30dd17296a5f237c4be5f99b8a156ab43fde47cca07",
-    "id": "sha256:b81f6334839c1c6adee7a69217d1174483548acf57c2bfbf40e42a1d959bc3e8",
-    "manifest_list_digest": "sha256:b81f6334839c1c6adee7a69217d1174483548acf57c2bfbf40e42a1d959bc3e8",
-    "platform_manifest_digest": "sha256:30298bc05d006dca97d0efeebe28fa86523e657856667a2a4c5def5c8e755826",
+    "configuration_digest": null,
+    "id": "sha256:b7674f7de5eb106d9887a8efd5dbb4d17794a69a19b13bdcb0a353ba5834f2a4",
+    "manifest_list_digest": "sha256:b7674f7de5eb106d9887a8efd5dbb4d17794a69a19b13bdcb0a353ba5834f2a4",
+    "platform_manifest_digest": null,
     "published_to_registry": false,
-    "size_bytes": 4266729881,
+    "size_bytes": 4318134541,
     "tags": [
-      "gdelt-driver:a1-qualification-20261204",
-      "gdelt-worker:a1-qualification-20261204"
+      "gdelt-driver:a1-c1gcs-20261209",
+      "gdelt-worker:a1-c1gcs-20261209"
     ]
   },
   "jdk_packages": {
@@ -289,7 +479,8 @@
     "Single-host local[2] only; remote workers and Kubernetes are outside A1",
     "Image remains local; no registry push or remote pull qualification"
   ],
-  "processing_artifact": "661a40789feba11b1bd59e062863a5cbd3ebd2c8a927bf2118edbb2cde7bea73",
+  "previous_record": "deployment/images/a1-qualified-inputs-20261204.json",
+  "processing_artifact": "ed2d3faae1faa3ef9d79c488484ad4210dd21b630d7dbb2433098ad0e8d8abbf",
   "pyspark_built_wheel": {
     "pyspark-4.1.3-py2.py3-none-any.whl": "cc45370d2fc5319d88d4c46666c7c8162db4c75d7c385d66053f9dc77ed130c2"
   },
@@ -308,22 +499,41 @@
     "url": "https://www.python.org/ftp/python/3.14.4/Python-3.14.4.tar.xz"
   },
   "runtime_fingerprint_files": 327,
-  "runtime_record_sha256": "7c88c990cc222d2427955e368714f040089826ef156337131f8b904f22825321",
+  "runtime_record_sha256": "f63728b5b2bb2ce71c2aa71f84a69da86e28bf98b77754e036c8e1c7f58cf115",
   "schema": "gdelt-a1-qualified-inputs-v1",
-  "scope": "A1 local image/runtime only",
-  "source_revision": "d6d092d9dfc6e017af96612df25764d231c39f86",
+  "scope": "A1 local image/runtime only; C1 adds the google-cloud-storage closure (19 wheels, PyPI digests verified)",
+  "source_revision": "eae1b2cd0286b30f4acff4232bbe655c9ac119c3",
   "verified_runtime": {
     "java": "17.0.21.0.3+1-1-26.04.1-Ubuntu",
     "packages": {
       "boto3": "1.40.61",
       "botocore": "1.40.61",
+      "certifi": "2026.11.20",
+      "cffi": "2.1.1",
+      "charset-normalizer": "3.5.3",
       "confluent-kafka": "2.16.1",
+      "cryptography": "51.0.1",
+      "google-api-core": "2.46.0",
+      "google-auth": "2.63.4",
+      "google-cloud-core": "2.9.0",
+      "google-cloud-storage": "3.18.0",
+      "google-crc32c": "1.9.1",
+      "google-resumable-media": "2.11.0",
+      "googleapis-common-protos": "1.76.0",
+      "idna": "3.21",
       "jmespath": "1.0.1",
+      "opentelemetry-api": "1.46.1",
+      "proto-plus": "1.29.0",
+      "protobuf": "7.37.0",
       "psycopg": "3.2.13",
       "psycopg-binary": "3.2.13",
       "py4j": "0.10.9.9",
+      "pyasn1": "0.6.5",
+      "pyasn1-modules": "0.4.2",
+      "pycparser": "3.12",
       "pyspark": "4.1.3",
       "python-dateutil": "2.9.0.post0",
+      "requests": "2.34.2",
       "s3transfer": "0.14.0",
       "six": "1.17.0",
       "typing-extensions": "4.15.0",

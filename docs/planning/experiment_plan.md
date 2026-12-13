@@ -16,6 +16,68 @@ below are historical hypotheses, not current performance acceptance gates. New c
 use the Phase 6 methodology and approved `atol=1e-10`, `rtol=1e-9`; review any numerical
 SLO explicitly before execution. Do not conflate documentation readiness with results.
 
+## B′ latency and qualification protocol
+
+Accepted with [ADR-008](../architecture/adr/ADR-008-continuous-slot-incremental-spark.md) (A19). This section governs
+B′ latency claims. The H1–H7 table below is retained as earlier hypotheses. H2's "ready-to-query ≤ 120 s" corresponds
+to the B′ SLO; H4's 20-minute source freshness is a different boundary (event-to-dashboard).
+
+**Project SLO:** source-ready-to-dashboard visibility **p95 ≤ 120 s**, measured separately per width (15 min, 1 h,
+24 h).
+- It is a project-level objective. The coursework sets no numeric latency SLA.
+- **It is not demonstrated.** The withdrawn 102-second engineering budget is not evidence, and no claim may be made
+  before measurement.
+
+### Timestamps per endpoint `(E, w)` and source version
+
+| Mark | Event |
+|---|---|
+| t0 | The last required source file version for the result's newest quarter becomes available. Observed as its first appearance in `lastupdate*.txt`, with HTTP `Last-Modified` recorded as a bound |
+| t1 | Detection by the ingest service |
+| t2 | Bronze object committed |
+| t3 | Kafka acknowledgement of the last row, and the completion marker written |
+| t4 | Spark batch start (`batchId`) |
+| t5 / t6 | Silver / Gold Iceberg snapshot commit times |
+| t7 | ClickHouse release row inserted |
+| t8 | First successful query through the Grafana datasource returning the complete released endpoint |
+
+### Reported latencies
+
+Each is reported with p50, p95, p99 and maximum:
+- first-to-last required source publication delay (GDELT side, including the translingual lag);
+- source detection latency (t1 − t0);
+- Bronze commit latency (t2 − t1);
+- Kafka publication latency (t3 − t2);
+- Kafka acknowledgement to dashboard (t8 − t3);
+- **source-ready to dashboard (t8 − t0): the SLO;**
+- event-to-dashboard, where event time is available (reported separately; it includes GDELT's cadence).
+
+### Acceptance protocol
+
+- At least **96 consecutive live slots** for the initial p95 qualification.
+- At least **300 samples** before any p99 acceptance claim. Use additional live days, or a replay at real cadence of
+  recorded Bronze slots.
+- Record:
+  - workload size (records and bytes per slot);
+  - the actual infrastructure (nodes, cores, memory limits, image digests, Git revision);
+  - CPU, memory, Kafka lag, storage bytes, Iceberg commits per hour and ClickHouse active parts.
+- Report 15 min and 1 h endpoints independently of 24 h.
+- **The exact 24 h distinct computation is a specific gate:** time per endpoint, rows per revision, occurrence repeat
+  rate and successor fan-out.
+- **Historical/live isolation test:** live p95 while a permitted historical operation runs (stopped-stream extension or
+  Kafka replay), reported against the baseline.
+- **Recovery tests:**
+  - kill the driver, an executor and the serving step (ClickHouse insert);
+  - restart Kafka, PostgreSQL and ClickHouse;
+  - report recovery time, affected-endpoint latency, and loss or duplication against the reconciliation oracle.
+
+### Workloads
+
+| Workload | Definition |
+|---|---|
+| Minimum coursework qualification | Live GDELT after a 28-day bootstrap (Bronze bytes measured at selection; about 40 GB is only an estimate) |
+| Scalability experiments (separate) | Bootstrap throughput at 1 / 2 / 4 executors; accelerated replay for headroom |
+
 ## Goals, workloads and evidence
 
 Answer four engineering questions: what sustainable input rate is achievable; what window width costs; how workers affect capacity/latency; and whether failures preserve correct output after recovery. Separately inspect whether burst rankings are useful and stable.
@@ -130,7 +192,7 @@ Run a stable paced replay below measured saturation with complete expected IDs a
 4. Stop the serving publisher/ClickHouse during output, including after staging rows but before the visibility marker; verify export retry and hidden partial publications.
 5. Optional distributed-storage/broker node loss after compute-worker semantics are understood. This expands the failure model and needs planned node placement/replication; it does not replace the mandatory streaming-worker test.
 
-Candidate A must also exercise competing historical/live/repair jobs for the same key and the [writer protocol](../architecture/data_flow.md#writer-ownership-and-fencing): expire a staging worker's lease, transfer epoch, let its old result finish, and verify rejection; correct Silver while an older calculation is staged; fail between table commit and ledger receipt; lose an acceptance acknowledgement; retry a serving activation after a newer one is visible. Assert that incomplete, wrong-revision and unaccepted generations never become heads and that a disappearing dimension does not survive replacement. A previously accepted as-of result may remain visible while correction/export is pending, but may not displace a newer active sequence.
+Candidate A must also exercise competing historical/live/repair jobs for the same key and the [writer protocol](../architecture/data_flow.md#12-legacy-frozen-epoch-path-migration-and-experiments-only): expire a staging worker's lease, transfer epoch, let its old result finish, and verify rejection; correct Silver while an older calculation is staged; fail between table commit and ledger receipt; lose an acceptance acknowledgement; retry a serving activation after a newer one is visible. Assert that incomplete, wrong-revision and unaccepted generations never become heads and that a disappearing dimension does not survive replacement. A previously accepted as-of result may remain visible while correction/export is pending, but may not displace a newer active sequence.
 
 For commit-owner partition/loss, prove writes stop while the previous owner might still run. Restart ownership only after confirming termination and resolving uncertain commits. Measure this availability cost; a lease-expiry-only automatic takeover is an intentional negative test, not supported operation. Validate one canonical writer's credentials and staging-only permissions in the [storage prototype](storage_compatibility_prototype.md).
 

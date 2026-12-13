@@ -61,7 +61,7 @@ class Bronze:
                 if result.compressed_size > self.settings.max_archive_bytes:
                     raise ValueError('Archive exceeds configured limit')
                 advance('LOCAL_VERIFIED', validation=asdict(result))
-                uri = (f's3://{self.settings.bronze_bucket}/bronze/{source.dataset}/{source.feed}/'
+                uri = self.settings.bronze_uri(f'bronze/{source.dataset}/{source.feed}/'
                        f'date={source.slot[:4]}-{source.slot[4:6]}-{source.slot[6:8]}/'
                        f'slot={source.slot}/{result.sha256}.zip')
                 advance('UPLOADING', object_uri=uri)
@@ -93,7 +93,7 @@ class Bronze:
                 row['manifest'] = manifest
                 self.control.put('sources', version, row)
                 raw = serialize(manifest)
-                ref = {'uri': f's3://{self.settings.bronze_bucket}/manifests/sources/{version}.json',
+                ref = {'uri': self.settings.bronze_uri(f'manifests/sources/{version}.json'),
                        'sha256': sha256(raw)}
                 self.objects.create(ref['uri'], raw, ref['sha256'], len(raw))
                 fault('MANIFEST_WRITTEN')
@@ -128,7 +128,9 @@ class Bronze:
                 if candidate['file_id'] == row['file_id']:
                     candidate['selected_by_resolution'] = candidate['id'] == version
                     candidate.setdefault('resolution_history', []).append(decision)
-                    self.control.put('sources', candidate['id'], candidate)
+                    # UPDATE only: resolution changes registered rows and never creates one, so the canonical role's
+                    # documented UPDATE grant on sources suffices (an upsert would also need INSERT).
+                    self.control.update('sources', candidate['id'], candidate)
             dirty_id = identity('source-resolution', version, reason)
             self.control.put('dirty', dirty_id,
                              {'id': dirty_id, 'kind': 'source-resolution', **decision, 'requires_rebuild': True})
@@ -190,7 +192,7 @@ class Bronze:
             value['selection'] = coverage['selection']['bound']
             value['coverage'] = coverage
         raw = serialize(value)
-        ref = {'uri': f's3://{self.settings.bronze_bucket}/manifests/batches/{batch_id}.json',
+        ref = {'uri': self.settings.bronze_uri(f'manifests/batches/{batch_id}.json'),
                'sha256': sha256(raw)}
         # Persist the frozen plan before upload to preserve timestamps across interruption.
         record = {'id': batch_id, 'bound': bound, 'manifest': value, 'manifest_ref': ref, 'state': 'PLANNED'}

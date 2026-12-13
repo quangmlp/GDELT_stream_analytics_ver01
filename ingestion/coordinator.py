@@ -58,7 +58,7 @@ def write_run_summary(paths, report):
 
 def run(root='.local-data', client=None, *, start=None, end=None, recent_hours=None,
         datasets=DATASETS, feeds=FEEDS, resume=None, reprocess=False, operation=None,
-        rate=0, kafka=None, publisher=None):
+        rate=0, kafka=None, publisher=None, index_cache=None):
     paths = resolve_paths(root)
     client = client or Client()
     run_id = resume or uuid.uuid4().hex
@@ -132,8 +132,9 @@ def run(root='.local-data', client=None, *, start=None, end=None, recent_hours=N
                     try:
                         report['items'] = discover(report_path.parent, client,
                             datetime.fromisoformat(selection['start']), datetime.fromisoformat(selection['end']),
-                            selection['datasets'], selection['feeds'])
+                            selection['datasets'], selection['feeds'], index_cache=index_cache)
                         report['indexes'] = {p.name: digest(p) for p in report_path.parent.glob('*-index.txt')}
+                        report['indexes'].update({p.name: json.loads(p.read_text()) for p in report_path.parent.glob('*-index.json')})
                         report.pop('discovery_error', None)
                     except (RetrievalError, OSError, ValueError) as exc:
                         report['discovery_error'] = str(exc)

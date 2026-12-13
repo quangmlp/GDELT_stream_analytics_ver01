@@ -1,5 +1,7 @@
 # Ingestion technical design
 
+> **Architecture status (2026-12-11).** Under the accepted B′ target ([ADR-008](../docs/architecture/adr/ADR-008-continuous-slot-incremental-spark.md)), live acquisition polls `lastupdate*.txt` at a short interval. Missed slots are recovered through the `masterfilelist` cache. After a full flush, the publisher writes per-source completion markers carrying per-topic and per-partition offset ranges into the PostgreSQL slot ledger ([data flow §2–§3](../docs/architecture/data_flow.md#2-source-acquisition-and-detection)). Historical bulk processing reads Bronze directly. The content below describes the implemented Phase 1 behaviour.
+
 M04 adds a separate [durable storage/publication entry point](../storage/docs/operations.md). This document describes standalone Phase 1 local behavior. Loading `M04_REQUIRE_DURABLE=1` makes the local archive publisher refuse publication; durable work must use registered remote Bronze through `python -m storage publish`. M04 service acceptance is tracked separately and is not implied by the Phase 1 evidence below.
 
 The accepted baseline remains [ADR-001](../docs/architecture/adr/ADR-001-spark-hybrid-baseline.md). This module implements source ingestion and Kafka transport/replay only. Start with the [module overview](README.md). The [data contract](../docs/data/preliminary_data_model.md) owns record identity, field positions and source timestamp semantics; [operations](OPERATIONS.md) owns commands and troubleshooting.
